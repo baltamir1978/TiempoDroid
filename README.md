@@ -7,7 +7,7 @@ Versión para Android de [Tiempo ES](https://github.com/baltamir1978/AEMET-Netat
 escrita desde cero en Kotlin + Jetpack Compose. Funciona sin Google Play (GrapheneOS): ubica y
 busca sin geocodificador, con el nomenclátor y los términos municipales dentro de la app.
 
-**Estado: 0.4** (13-nov-2026): está todo lo de la app de iOS y, además, los embalses. Los widgets ya
+**Estado: 0.4.1** (22-nov-2026): está todo lo de la app de iOS y, además, los embalses. Los widgets ya
 se han probado en el móvil; el resto, todavía no. Ver `CLAUDE.md`.
 
 ## Qué hace

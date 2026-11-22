@@ -13,13 +13,14 @@ import androidx.compose.material.icons.filled.Thunderstorm
 import androidx.compose.material.icons.filled.Umbrella
 import androidx.compose.material.icons.filled.WbCloudy
 import androidx.compose.material.icons.filled.WbSunny
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import es.altamirano.common.ui.AppTheme
+import es.altamirano.common.ui.withBrandSelection
 import es.altamirano.tiempo.core.Sky
 import es.altamirano.tiempo.core.skyOf
 
@@ -46,8 +47,10 @@ private val Dark = darkColorScheme(
     surfaceContainerHighest = Color(0xFF3A3A3C), outlineVariant = Color(0xFF38383A),
 )
 
+/** Material 3 Expressive (droid-common) con los verdes de siempre; lo seleccionado, en verde clarito. */
 @Composable
-fun TiempoTheme(content: @Composable () -> Unit) = MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Dark else Light, content = content)
+fun TiempoTheme(content: @Composable () -> Unit) =
+    AppTheme(if (isSystemInDarkTheme()) Dark.withBrandSelection(GreenMid, dark = true) else Light.withBrandSelection(Green, dark = false), content = content)
 
 /** El icono y el color de cada cielo, como `WeatherIconView` / `SkyIcon` de iOS. */
 fun skyIcon(code: String?): Pair<ImageVector, Color> = when (skyOf(code)) {
