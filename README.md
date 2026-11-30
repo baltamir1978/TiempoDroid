@@ -1,14 +1,24 @@
-# TiempoDroid
+<p align="center"><img src="docs/icono.png" width="96" alt="Icono de Tiempo ES"></p>
 
-En el móvil se llama **Tiempo ES**. El tiempo de **AEMET** (o de **Open-Meteo** sin clave) y de
-Portugal con el **IPMA**, con avisos, sol y luna, mareas, tu estación **Netatmo** y cuatro widgets.
+<h1 align="center">Tiempo ES</h1>
 
-Versión para Android de [Tiempo ES](https://github.com/baltamir1978/AEMET-Netatmo-ios) (iOS),
-escrita desde cero en Kotlin + Jetpack Compose. Funciona sin Google Play (GrapheneOS): ubica y
-busca sin geocodificador, con el nomenclátor y los términos municipales dentro de la app.
+<p align="center"><b>El tiempo de AEMET e IPMA, sol y luna, mareas, embalses, tu estación Netatmo y cuatro widgets</b></p>
 
-**Estado: 0.4.1** (22-nov-2026): está todo lo de la app de iOS y, además, los embalses. Los widgets ya
-se han probado en el móvil; el resto, todavía no. Ver `CLAUDE.md`.
+<p align="center"><img alt="versión: 0.4.2" src="https://img.shields.io/badge/versi%C3%B3n-0.4.2-2E7D32"> <img alt="Android: 12+" src="https://img.shields.io/badge/Android-12%2B-3DDC84?logo=android&logoColor=white"> <img alt="GrapheneOS: sin Google" src="https://img.shields.io/badge/GrapheneOS-sin%20Google-1A73E8"> <img alt="Kotlin: Compose" src="https://img.shields.io/badge/Kotlin-Compose-7F52FF?logo=kotlin&logoColor=white"></p>
+
+<p align="center">
+  <img src="docs/capturas/tiempo-aemet.webp" width="200" alt="Previsión de AEMET por horas y días">
+  <img src="docs/capturas/tiempo-solluna.webp" width="200" alt="Sol y luna con el calendario">
+  <img src="docs/capturas/tiempo-embalses.webp" width="200" alt="Embalses de España">
+</p>
+
+Es la versión para Android de [Tiempo ES](https://github.com/baltamir1978/AEMET-Netatmo-ios), la app de iOS, escrita desde cero en Kotlin + Jetpack Compose. Funciona sin Google Play (GrapheneOS): ubica y busca sin geocodificador, con el nomenclátor y los términos municipales dentro de la app. Sin clave de AEMET, todo sale de **Open-Meteo** con la misma pantalla.
+
+## Descargar
+
+El APK firmado de la última versión está en **[Releases](../../releases/latest)**: se descarga y se abre en el móvil.
+
+El APK de Releases va **sin claves**: el tiempo sale de Open-Meteo hasta que pongas tu clave de AEMET (gratis en [opendata.aemet.es](https://opendata.aemet.es)) en Ajustes, y Netatmo usa la sesión de Calefacción o la que inicies en Ajustes.
 
 ## Qué hace
 
