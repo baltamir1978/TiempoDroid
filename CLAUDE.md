@@ -87,7 +87,7 @@ Hecho, traducido de la app de iOS:
   propia: credenciales en Ajustes y refresh token pegado (como iOS) o inicio de sesión en el
   navegador con `tiempo-netatmo://oauth-callback` (hay que darla de alta en dev.netatmo.com).
   Cifrada con una clave del Keystore. **La estación se pide como mucho cada 10 min** (caché en
-  disco común a la app y al widget), por los límites de Netatmo desde marzo de 2027.
+  disco común a la app y al widget), por los límites de Netatmo (ver «Límites de Netatmo»).
 - **Sol·Luna**: traducción línea a línea de `SunMoonService` (NOAA); fase, iluminación, próximas
   fases, **selector de fecha** (0.3), calendario lunar con eventos astronómicos (`core/Astro.kt`).
   **Mareas del IHM** con la conversión UTC → hora del puerto; el puerto elegido guardado (Llanes
@@ -150,14 +150,24 @@ Cuando caduca, AEMET contesta 401 a todo y la app tira de Open-Meteo. Va en
 **Datos que se reutilizan tal cual:** `Nucleos.tsv` y su generador `Tools/build_nomenclator.py`, y
 las tablas de las escalas de color (`AppPersonalWidget/WidgetTheme.swift`).
 
-## Netatmo va a limitar las consultas (correo del 5-nov-2026)
+## Límites de Netatmo (desde el 1-mar-2027)
 
-Desde el 1-mar-2027, límites más bajos para quien consulta periódicamente; Netatmo empuja a los
-webhooks, que necesitan un servidor con HTTPS público (el móvil no puede recibirlos). Hecho: la
-estación se pide como mucho cada 10 min (es lo que tarda en medir), las gráficas se guardan
-10 min (semana) o 1 h, el widget refresca cada hora y la sesión se comparte con CalefaccionDroid.
-Si aun así no basta, la salida es un servidor en casa con los webhooks. Ver el `CLAUDE.md` de
-CalefaccionDroid.
+Netatmo baja el límite de **500 a 100 llamadas por usuario y hora** (correo del 1-dic-2026; el
+primero, del 5-nov-2026, sólo lo anunciaba y empujaba a los webhooks, que piden un servidor con
+HTTPS público). **Tiempo y Calefacción gastan del mismo cupo**: con la sesión compartida, Tiempo
+llama con el `client_id` de Calefacción. Cuenta hecha el 1-dic-2026 (con 2-3 casas):
+
+- Sin tocar nada, ~5 por hora: los avisos de Calefacción (`homesdata` + un `homestatus` por casa)
+  y el widget de Netatmo de Tiempo (un `getstationsdata`).
+- Una hora de mucho uso, ~55-70: abrir Calefacción (4), volver (3 cada vez, si han pasado más de
+  2 min), cada cambio (4), la pestaña Actual (6 como mucho, por la caché de 10 min) y cada gráfica
+  (1; la de lluvia, hasta 4).
+
+Cabe, y Bruno lo dio por cerrado. Lo que lo sostiene, y no hay que quitar: la estación se pide como
+mucho cada 10 min, las gráficas se guardan 10 min (semana) o 1 h, el widget refresca cada hora y la
+sesión se comparte con Calefacción. Si un día aparecen 429, lo primero es alargar los 2 min de
+Calefacción; el último recurso, el Home Assistant de `plex` (su Netatmo usa la aplicación de Home
+Assistant Cloud, otro cupo).
 
 ## Trampas de Glance
 
