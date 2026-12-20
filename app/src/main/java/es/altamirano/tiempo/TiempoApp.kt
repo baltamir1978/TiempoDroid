@@ -47,6 +47,7 @@ class TiempoApp : Application() {
         netatmo = NetatmoRepo(this, Netatmo(this))
         scope.launch(Dispatchers.Default) { places }   // precarga
         es.altamirano.tiempo.widget.RefreshWorker.schedule(this)
+        scope.launch { es.altamirano.tiempo.widget.publishWidgetPreviews(this@TiempoApp) }
         locations.watch()
     }
 }

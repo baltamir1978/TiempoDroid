@@ -159,6 +159,16 @@ class NetatmoWidget : GlanceAppWidget() {
         }
     }
 
+    /** Una estación de ejemplo para el selector de widgets: la de verdad no se enseña ahí. */
+    override suspend fun providePreview(context: Context, widgetCategory: Int) {
+        val now = System.currentTimeMillis()
+        val sample = NetatmoSnapshot("Netatmo", temperature = 18.4, humidity = 56.0, pressure = 1017.2, at = now,
+            tempMinOut = 9.8, tempMaxOut = 21.3, rain = 0.0, rainToday = 1.2,
+            tempIn = 21.6, humidityIn = 48.0, co2 = 620.0, noise = 38.0, measuredAt = now / 1000)
+        val scale = context.app.settings.tempScale.value
+        provideContent { Content(context, sample, false, scale) }
+    }
+
     @Composable
     internal fun Content(context: Context, s: NetatmoSnapshot?, tempBg: Boolean, scale: TempScale) {
         val size = LocalSize.current
@@ -293,22 +303,33 @@ class SunMoonWidget : GlanceAppWidget() {
             val stamp = widgetStamp()
             val p = androidx.compose.runtime.remember(stamp) {
                 val loc = app.settings.widgetCity(widgetId)?.let { app.locations.byKey(it) } ?: app.locations.all().first()
-                val zone = loc.zone
+                data(loc.name, loc.lat, loc.lon, loc.zone)
+            }
+            androidx.compose.runtime.CompositionLocalProvider(LocalWidgetOpacity provides opacity(app, widgetId, stamp)) { Content(context, p) }
+        }
+    }
+
+    /** En el selector de widgets, el sol y la luna de hoy en Madrid (se calcula aquí, sin red). */
+    override suspend fun providePreview(context: Context, widgetCategory: Int) {
+        val p = data("Madrid", 40.4168, -3.7038, ZoneId.of("Europe/Madrid"))
+        provideContent { Content(context, p) }
+    }
+
+    @Composable
+    private fun Content(context: Context, p: SunMoonData) =
+        Content(context, p.place, p.rise, p.set, p.moonRise, p.moonSet, p.cycle, p.illumination, p.label, p.next, p.nextWhen, p.daylight)
+
+    private fun data(name: String, lat: Double, lon: Double, zone: ZoneId): SunMoonData {
                 val now = Instant.now()
                 val today = LocalDate.now(zone)
-                val sun = SunMoon.sun(today, loc.lat, loc.lon, zone)
-                val moon = SunMoon.moon(today, loc.lat, loc.lon, zone, now)
+                val sun = SunMoon.sun(today, lat, lon, zone)
+                val moon = SunMoon.moon(today, lat, lon, zone, now)
                 val next = SunMoon.nextPhases(now, 1).firstOrNull()
                 fun t(i: Instant?) = i?.atZone(zone)?.format(hhmm) ?: "—"
-                SunMoonData(loc.name, t(sun.sunrise), t(sun.sunset), t(moon.rise), t(moon.set), moon.ageDays / 29.530588853,
+                return SunMoonData(name, t(sun.sunrise), t(sun.sunset), t(moon.rise), t(moon.set), moon.ageDays / 29.530588853,
                     moon.illumination, moon.phase.label, next?.first,
                     next?.second?.atZone(zone)?.format(DateTimeFormatter.ofPattern("d MMM · HH:mm", es.altamirano.tiempo.core.I18n.locale())),
                     sun.daylightMinutes?.let { "${it / 60} h ${"%02d".format(it % 60)} min" })
-            }
-            androidx.compose.runtime.CompositionLocalProvider(LocalWidgetOpacity provides opacity(app, widgetId, stamp)) {
-                Content(context, p.place, p.rise, p.set, p.moonRise, p.moonSet, p.cycle, p.illumination, p.label, p.next, p.nextWhen, p.daylight)
-            }
-        }
     }
 
     private data class SunMoonData(val place: String, val rise: String, val set: String, val moonRise: String, val moonSet: String, val cycle: Double,
@@ -413,6 +434,18 @@ class TidesWidget : GlanceAppWidget() {
         }
     }
 
+    /** En el selector de widgets, una marea de ejemplo (dos pleamares y dos bajamares) sin red. */
+    override suspend fun providePreview(context: Context, widgetCategory: Int) {
+        val p = IHM_STATIONS.first { it.id == "4" }
+        val zone = context.app.tides.zone(p)
+        val today = LocalDate.now(zone)
+        val sun = SunMoon.sun(today, p.lat, p.lon, zone)
+        // Ciclos de 6 h 12 min alrededor de ahora, para que el agua salga a media altura.
+        val now = Instant.now()
+        val sample = (-2..3).map { i -> Tide(now.plusSeconds(i * 22_320L - 9_000L), if (i % 2 == 0) 3.9 else 0.8, i % 2 == 0) }
+        provideContent { Content(context, p.name, sample, zone, sun.sunrise, sun.sunset) }
+    }
+
     @Composable
     internal fun Content(context: Context, name: String, tides: List<Tide>, zone: ZoneId, rise: Instant?, set: Instant?) {
         val now = Instant.now()
@@ -510,3 +543,22 @@ class TidesWidget : GlanceAppWidget() {
 
 class TidesWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = TidesWidget() }
 
+
+/**
+ * Registra en el sistema las vistas previas de los cuatro widgets (Android 15 o posterior; antes
+ * no existe y el selector enseñaba el hueco de «cargando», en blanco). El sistema limita las
+ * llamadas, así que se hace una vez por versión instalada y lo que no entre se reintenta en otro
+ * arranque.
+ */
+suspend fun publishWidgetPreviews(context: Context) {
+    if (android.os.Build.VERSION.SDK_INT < 35) return
+    val prefs = context.getSharedPreferences("widget_previews", Context.MODE_PRIVATE)
+    val version = context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode.toInt()
+    val manager = GlanceAppWidgetManager(context)
+    listOf(WeatherWidgetReceiver::class, NetatmoWidgetReceiver::class, SunMoonWidgetReceiver::class, TidesWidgetReceiver::class).forEach { r ->
+        val key = r.java.simpleName
+        if (prefs.getInt(key, 0) == version) return@forEach
+        val ok = runCatching { manager.setWidgetPreviews(r) }.getOrNull() == GlanceAppWidgetManager.SET_WIDGET_PREVIEWS_RESULT_SUCCESS
+        if (ok) prefs.edit().putInt(key, version).apply()
+    }
+}

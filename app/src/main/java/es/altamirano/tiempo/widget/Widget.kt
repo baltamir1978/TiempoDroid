@@ -240,6 +240,19 @@ class WeatherWidget : GlanceAppWidget() {
         }
     }
 
+    /** Lo que enseña el selector de widgets del launcher: un tiempo de ejemplo, no el de nadie. */
+    override suspend fun providePreview(context: Context, widgetCategory: Int) {
+        val scale = context.app.settings.tempScale.value
+        val hour = java.time.LocalTime.now().hour
+        val today = java.time.LocalDate.now()
+        val sample = Snapshot("Madrid", 21, 26, 14, "12", "Poco nuboso",
+            hourly = listOf(22, 24, 26, 25, 23, 20).mapIndexed { i, t -> HourPoint((hour + i + 1) % 24, t, if (i < 4) "12" else "13", if (i < 4) 0 else 20) },
+            humidity = 45, windKmh = 12, at = System.currentTimeMillis(),
+            daily = listOf(14 to 26, 15 to 27, 13 to 22, 11 to 19, 12 to 23).mapIndexed { i, (lo, hi) ->
+                DayPoint(today.plusDays(i.toLong()).toString(), lo, hi, if (i == 2) "25" else "12", if (i == 2) 70 else 5) })
+        provideContent { Content(context, sample, true, scale) }
+    }
+
     @androidx.compose.runtime.Composable
     internal fun Content(context: Context, s: Snapshot?, tempBg: Boolean, scale: es.altamirano.tiempo.core.TempScale) {
         val size = LocalSize.current

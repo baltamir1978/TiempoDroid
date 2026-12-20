@@ -244,7 +244,9 @@ class Netatmo(private val context: Context) {
      * los periodos largos, que sólo cambian por días.
      */
     suspend fun measure(deviceId: String, moduleId: String, scale: String, type: String, dateBegin: Long, realTime: Boolean = false): List<Pair<Long, Double>> {
-        val key = "m_${moduleId}_${type}_${scale}_${realTime}".replace(':', '-')
+        // El día de comienzo va en la clave: «Mes» y «3 Meses» piden la misma escala (`1day`) y,
+        // sin él, el segundo que se abría enseñaba durante una hora los datos del primero.
+        val key = "m_${moduleId}_${type}_${scale}_${realTime}_${dateBegin / 86400}".replace(':', '-')
         val maxAge = if (scale == "3hours") 600L else 3600L
         cache.load(key)?.takeIf { it.second < maxAge }?.let { c -> runCatching { return parseMeasure(String(c.first)) } }
         val text = call("/api/getmeasure", mapOf("device_id" to deviceId, "module_id" to moduleId, "scale" to scale, "type" to type,

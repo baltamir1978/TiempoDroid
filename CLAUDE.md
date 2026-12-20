@@ -5,7 +5,15 @@ Compose**. En el móvil se llamará **Tiempo ES**, como en el iPhone. Lo común 
 (firma, `versionCode`, secretos, distribución, código compartido) está en el `CLAUDE.md` de la
 carpeta de proyectos; aquí va lo propio de esta.
 
-## Estado (22-nov-2026)
+## Estado (20-dic-2026)
+
+**0.4.3 (20-dic-2026; sin probar en el móvil): arreglos de la revisión general del código.**
+- **Vistas previas de los widgets: en el selector del launcher salían en blanco porque sólo tenían el hueco de «cargando». Cada widget da ahora un `providePreview` con datos de ejemplo y `publishWidgetPreviews` lo registra con `setWidgetPreviews` (Android 15 o posterior; una vez por versión, y lo que el sistema no admita por su límite se reintenta en otro arranque).** Tiempo y Netatmo enseñan datos inventados (Madrid, una estación de ejemplo), no los de verdad; Sol·Luna calcula el de hoy en Madrid y Mareas pinta una marea de ejemplo.
+- **Gráficas de Netatmo**: «Mes» y «3 Meses» compartían caché (misma escala `1day`) y durante una hora el segundo que se abría enseñaba los datos del primero. La clave de `Netatmo.measure` lleva ahora el día de comienzo.
+- **Open-Meteo**: se le mandan las coordenadas con dos decimales (~1 km; su malla es más gruesa) y el aire y el UV se guardan 30 min en memoria en vez de pedirse en cada recarga.
+- `USER_AGENT` sin número de versión (decía «0.1»).
+- `SecureFile` (en `droid-common`) ya no pierde lo escrito si el renombrado falla.
+- Sin tocar: `WeatherRepo.primed()` sigue leyendo la caché en el hilo de la pantalla (es a propósito, para pintar al instante; si se notan tirones al pasar de ciudad, mirar ahí).
 
 **Probada en el móvil (24-nov-2026):** Bruno la da por buena («tiempoes ok»).
 

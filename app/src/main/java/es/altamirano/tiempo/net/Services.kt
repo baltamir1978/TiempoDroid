@@ -41,7 +41,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
-const val USER_AGENT = "TiempoES-Android/0.1 (+https://github.com/baltamir1978/TiempoDroid)"
+const val USER_AGENT = "TiempoES-Android (+https://github.com/baltamir1978/TiempoDroid)"
 
 class ServiceError(message: String) : IOException(message)
 
@@ -153,12 +153,25 @@ class Aemet(private val cache: DiskCache, private val apiKey: () -> String) {
 
 /** Open-Meteo, sin clave: la previsión cuando no hay AEMET, y aire, polen y UV en todas partes. */
 object OpenMeteo {
+    /**
+     * A Open-Meteo se le dice dónde con dos decimales (~1 km): su malla es mucho más gruesa, así
+     * que la respuesta es la misma y no hace falta mandar a un tercero la posición exacta.
+     */
+    private fun coarse(v: Double): String = String.format(java.util.Locale.ROOT, "%.2f", v)
+
+    /** Aire y UV cambian por horas: no se vuelven a pedir en cada recarga de la página. */
+    private const val AIR_MAX_AGE_MS = 30 * 60_000L
+    private val airCache = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, AirData>>()
+
     suspend fun forecast(lat: Double, lon: Double): Forecast? = runCatching {
-        val (code, body) = get("https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&$OPEN_METEO_FORECAST_QUERY")
+        val (code, body) = get("https://api.open-meteo.com/v1/forecast?latitude=${coarse(lat)}&longitude=${coarse(lon)}&$OPEN_METEO_FORECAST_QUERY")
         if (code != 200) null else adaptOpenMeteo(AemetJson.decodeFromString(OmForecast.serializer(), String(body)))
     }.getOrNull()
 
-    suspend fun air(lat: Double, lon: Double): AirData? = runCatching {
+    suspend fun air(latitude: Double, longitude: Double): AirData? = runCatching {
+        val lat = coarse(latitude); val lon = coarse(longitude)
+        val key = "$lat,$lon"
+        airCache[key]?.takeIf { System.currentTimeMillis() - it.first < AIR_MAX_AGE_MS }?.let { return@runCatching it.second }
         val fields = (listOf("european_aqi", "pm2_5", "pm10") + POLLEN_LABELS.map { it.first }).joinToString(",")
         val air = get("https://air-quality-api.open-meteo.com/v1/air-quality?latitude=$lat&longitude=$lon&current=$fields&timezone=auto")
             .second.let { AemetJson.parseToJsonElement(String(it)) as? JsonObject }
@@ -166,7 +179,7 @@ object OpenMeteo {
             .second.let { AemetJson.parseToJsonElement(String(it)) as? JsonObject }
         val uvNow = (uv?.get("current") as? JsonObject)?.get("uv_index")?.jsonPrimitive?.doubleOrNull
         val uvMax = ((uv?.get("daily") as? JsonObject)?.get("uv_index_max") as? JsonArray)?.firstOrNull()?.jsonPrimitive?.doubleOrNull
-        airFrom(air, uvNow, uvMax).takeIf { it.hasContent }
+        airFrom(air, uvNow, uvMax).takeIf { it.hasContent }?.also { airCache[key] = System.currentTimeMillis() to it }
     }.getOrNull()
 }
 
