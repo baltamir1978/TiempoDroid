@@ -7,6 +7,14 @@ carpeta de proyectos; aquí va lo propio de esta.
 
 ## Estado (20-dic-2026)
 
+**0.4.4 (22-dic-2026; probado en el emulador, no en el móvil): la puerta para Jarvis.** `JarvisDoor`
+(`droid-common/JarvisLink`, proveedor `es.altamirano.tiempo.jarvis`) da a la app del asistente los mismos datos
+que enseña la app (misma caché y fuentes): `ubicaciones`, `tiempo` (observación, horas, días con tramos, avisos y
+aire; el lugar puede ser uno guardado o cualquier núcleo del nomenclátor), `sol_luna`, `mareas` (puerto por
+nombre o el más cercano a un sitio), `embalses` (total, favoritos, por nombre o cuenca) y `netatmo`.
+**Toda función nueva debe tener su orden ahí.** En el emulador: La Granja, Ribadesella (tiempo y mareas),
+sol y luna de Madrid y El Atazar contestan bien; Netatmo sin probar (no está configurado allí).
+
 **0.4.3 (20-dic-2026; sin probar en el móvil): arreglos de la revisión general del código.**
 - **Vistas previas de los widgets: en el selector del launcher salían en blanco porque sólo tenían el hueco de «cargando». Cada widget da ahora un `providePreview` con datos de ejemplo y `publishWidgetPreviews` lo registra con `setWidgetPreviews` (Android 15 o posterior; una vez por versión, y lo que el sistema no admita por su límite se reintenta en otro arranque).** Tiempo y Netatmo enseñan datos inventados (Madrid, una estación de ejemplo), no los de verdad; Sol·Luna calcula el de hoy en Madrid y Mareas pinta una marea de ejemplo.
 - **Gráficas de Netatmo**: «Mes» y «3 Meses» compartían caché (misma escala `1day`) y durante una hora el segundo que se abría enseñaba los datos del primero. La clave de `Netatmo.measure` lleva ahora el día de comienzo.

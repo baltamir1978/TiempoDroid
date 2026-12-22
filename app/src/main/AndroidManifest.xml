@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -67,5 +68,11 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_tides" />
         </receiver>
+        <!-- La puerta para Jarvis, el asistente («¿qué tiempo hará en La Granja?», «¿cuándo es la pleamar?»):
+             droid-common/JarvisLink, que sólo contesta a la app de Jarvis comprobando su firma -->
+        <provider android:name=".JarvisDoor" android:authorities="${applicationId}.jarvis" android:exported="true"
+            tools:ignore="ExportedContentProvider">
+            <intent-filter><action android:name="es.altamirano.jarvis.SKILL" /></intent-filter>
+        </provider>
     </application>
 </manifest>
