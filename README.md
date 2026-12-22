@@ -80,6 +80,10 @@ El APK de Releases va **sin claves**: el tiempo sale de Open-Meteo hasta que pon
 - Español, inglés, gallego, euskera y catalán.
 - Sin Google: ubica y busca sin geocodificador, con los términos municipales dentro de la app.
 
+## Compatible con Jarvis
+
+La app tiene una puerta para [Jarvis](https://github.com/baltamir1978/droid-common) (un asistente personal): desde él se puede preguntar el tiempo de los sitios guardados o de cualquier pueblo, avisos, aire, sol y luna, mareas, embalses y la estación Netatmo. Es un proveedor de contenido (`JarvisDoor`, sobre `JarvisLink` de droid-common) que sólo contesta a la app del asistente, comprobando su firma; sin ella instalada no hace nada.
+
 ## Compilar
 
 ```sh
