@@ -17,6 +17,7 @@ import androidx.test.core.app.ApplicationProvider
 import es.altamirano.tiempo.core.NetatmoSnapshot
 import es.altamirano.tiempo.core.TempScale
 import es.altamirano.tiempo.core.Tide
+import es.altamirano.tiempo.data.WidgetBackground
 import kotlinx.coroutines.runBlocking
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -71,16 +72,25 @@ class WidgetRender {
         alertLevel = 1, alert = "Costeros", at = System.currentTimeMillis(), humidity = 78, windKmh = 14,
         daily = (0..4).map { i -> DayPoint(LocalDate.now().plusDays(i.toLong()).toString(), listOf(10, 9, 8, 11, 12)[i], listOf(17, 15, 14, 18, 19)[i],
             listOf("14", "43", "25", "12", "11")[i], listOf(20, 60, 90, 10, 0)[i]) },
+        summary = listOf("Lluvia a las 14:00 (55 %)", "Rachas de 55 km/h"),
     )
 
     @Test fun weather() {
         assumeTrue(out.isNotEmpty())
         for ((n, w, h) in listOf(Triple("small", 170, 170), Triple("medium", 360, 170), Triple("large", 360, 360))) {
-            render("tiempo-$n", w, h) { WeatherWidget().Content(it, snap, false, TempScale.DEFAULT) }
-            render("tiempo-$n-temp", w, h) { WeatherWidget().Content(it, snap, true, TempScale.DEFAULT) }
+            render("tiempo-$n", w, h) { WeatherWidget().Content(it, snap, WidgetBackground.GREEN, TempScale.DEFAULT) }
+            render("tiempo-$n-temp", w, h) { WeatherWidget().Content(it, snap, WidgetBackground.TEMP, TempScale.DEFAULT) }
         }
+        // El fondo «Cielo», de día y de noche, y con cada tiempo.
+        for ((n, w, h) in listOf(Triple("small", 170, 170), Triple("medium", 360, 170), Triple("large", 360, 360), Triple("alto", 360, 420)))
+            render("cielo-$n", w, h) { WeatherWidget().Content(it, snap, WidgetBackground.SKY, TempScale.DEFAULT) }
+        val night = snap.copy(sky = "13n", skyText = "Intervalos nubosos", alert = null, hourly = snap.hourly.map { it.copy(sky = (it.sky ?: "11").removeSuffix("n") + "n") })
+        for ((n, w, h) in listOf(Triple("small", 170, 170), Triple("medium", 360, 170), Triple("large", 360, 360)))
+            render("cielo-$n-noche", w, h) { WeatherWidget().Content(it, night, WidgetBackground.SKY, TempScale.DEFAULT) }
+        for ((code, text) in listOf("11" to "Despejado", "15" to "Muy nuboso", "26" to "Cubierto con lluvia", "36" to "Cubierto con nieve", "62" to "Tormenta", "81" to "Niebla"))
+            render("cielo-medium-$code", 360, 170) { WeatherWidget().Content(it, snap.copy(sky = code, skyText = text, alert = null), WidgetBackground.SKY, TempScale.DEFAULT) }
         render("tiempo-medium-50", 360, 170) {
-            androidx.compose.runtime.CompositionLocalProvider(LocalWidgetOpacity provides 0.5f) { WeatherWidget().Content(it, snap, true, TempScale.DEFAULT) }
+            androidx.compose.runtime.CompositionLocalProvider(LocalWidgetOpacity provides 0.5f) { WeatherWidget().Content(it, snap, WidgetBackground.TEMP, TempScale.DEFAULT) }
         }
     }
 

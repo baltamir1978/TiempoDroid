@@ -23,7 +23,7 @@ import java.io.File
 /** La página de una ciudad en una ventana de escritorio, a PNG (como `ChartRender`). */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w1280dp-h800dp-mdpi")
+@Config(sdk = [34], application = es.altamirano.tiempo.RenderApp::class, qualifiers = "w1280dp-h800dp-mdpi")
 class DesktopRender {
     @get:Rule val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
     private val out = System.getProperty("widgets.out").orEmpty()

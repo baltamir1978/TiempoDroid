@@ -52,29 +52,6 @@ private val Dark = darkColorScheme(
 fun TiempoTheme(content: @Composable () -> Unit) =
     AppTheme(if (isSystemInDarkTheme()) Dark.withBrandSelection(GreenMid, dark = true) else Light.withBrandSelection(Green, dark = false), content = content)
 
-/** El icono y el color de cada cielo, como `WeatherIconView` / `SkyIcon` de iOS. */
-fun skyIcon(code: String?): Pair<ImageVector, Color> = when (skyOf(code)) {
-    Sky.CLEAR -> Icons.Filled.WbSunny to Color(0xFFFFCC00)
-    Sky.CLEAR_NIGHT -> Icons.Filled.NightsStay to Color(0xFF5856D6)
-    Sky.PARTLY -> Icons.Filled.FilterDrama to Color(0xFFFF9500)
-    Sky.PARTLY_NIGHT -> Icons.Filled.FilterDrama to Color(0xFFAF52DE)
-    Sky.CLOUDY -> Icons.Filled.Cloud to Color(0xFF8E8E93)
-    Sky.HIGH_CLOUDS -> Icons.Filled.WbCloudy to Color(0xFF8E8E93)
-    Sky.RAIN -> Icons.Filled.Umbrella to Color(0xFF007AFF)
-    Sky.SHOWER -> Icons.Filled.Grain to Color(0xFF007AFF)
-    Sky.THUNDER, Sky.THUNDER_RAIN -> Icons.Filled.Thunderstorm to Color(0xFFAF52DE)
-    Sky.SNOW, Sky.LIGHT_SNOW -> Icons.Filled.AcUnit to Color(0xFF32ADE6)
-    Sky.FOG, Sky.MIST -> Icons.Filled.Dehaze to Color(0xFFAEAEB2)
-    Sky.UNKNOWN -> Icons.Filled.HelpOutline to Color(0xFF8E8E93)
-}
-
-/** Para los widgets, que no pueden pintar los iconos de la app. */
-fun skyEmoji(code: String?): String = when (skyOf(code)) {
-    Sky.CLEAR -> "☀️"; Sky.CLEAR_NIGHT -> "🌙"; Sky.PARTLY -> "⛅"; Sky.PARTLY_NIGHT -> "☁️"
-    Sky.CLOUDY, Sky.HIGH_CLOUDS -> "☁️"; Sky.RAIN -> "🌧️"; Sky.SHOWER -> "🌦️"
-    Sky.THUNDER, Sky.THUNDER_RAIN -> "⛈️"; Sky.SNOW, Sky.LIGHT_SNOW -> "❄️"; Sky.FOG, Sky.MIST -> "🌫️"; Sky.UNKNOWN -> "·"
-}
-
 /** Avisos: amarillo, naranja y rojo, como `AemetAlertBadge`. */
 fun alertColor(level: Int): Color = when (level) { 3 -> Color(0xFFD92E2E); 2 -> Color(0xFFF28C1A); else -> Color(0xFFF2CC1A) }
 

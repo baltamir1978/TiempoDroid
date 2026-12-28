@@ -5,7 +5,21 @@ Compose**. En el móvil se llamará **Tiempo ES**, como en el iPhone. Lo común 
 (firma, `versionCode`, secretos, distribución, código compartido) está en el `CLAUDE.md` de la
 carpeta de proyectos; aquí va lo propio de esta.
 
-## Estado (20-dic-2026)
+## Estado (28-dic-2026)
+
+**0.5.0 (28-dic-2026; probada en el emulador con datos de AEMET, sin probar en el móvil; sin publicar): el cielo.** Lo pidió
+Bruno: llevar a la app la tarjeta del tiempo que le gustó del panel de Home Assistant (`~/homeassistant/paneles/www/tiempo-card.js`).
+- **`SkyCard`** (`ui/SkyCard.kt`) sustituye a la tarjeta verde, a la de 48 horas y a la gráfica: cielo de fondo según el tiempo
+  y la noche (`skyGradient`), icono animado, resumen en una frase (`skySummary`: agua o nieve, helada, rachas ≥ 50 km/h) y la
+  tira de 48 h con la curva y la lluvia (`HourStrip`). Los días, con barra en la escala de la semana.
+- **Iconos nuevos en toda la app y en los widgets** (`WeatherIcons.paintSky`, el diseño de la tarjeta), con la luna en su fase
+  real (`SunMoon.phaseFraction`, Meeus; la pestaña Sol·Luna sigue con la edad media de iOS). La noche va por el orto y el ocaso
+  del sitio (`isNight`), no por la «n» de AEMET.
+- **Widget de Tiempo**: fondo a elegir, Cielo / Temperatura / Verde (`WidgetBackground`). Los ya puestos conservan el suyo
+  (`keepOldBackgrounds`, una vez); los nuevos salen con Cielo. Tamaño nuevo, 4×5, con el resumen.
+- **Jarvis**: `tiempo` devuelve `resumen_24h`. **Pruebas**: `SkyLookTest`; `ChartRender`, `PageRender` y `DesktopRender` pintan
+  pantallas con `RenderApp` (la app de verdad con WorkManager; `DesktopRender` fallaba por no tenerla). Para compilar en `plex`
+  hacen falta `JAVA_HOME=~/Android/jdk` y `ANDROID_HOME=~/Android/Sdk`.
 
 **0.4.4 (22-dic-2026; probado en el emulador, no en el móvil): la puerta para Jarvis.** `JarvisDoor`
 (`droid-common/JarvisLink`, proveedor `es.altamirano.tiempo.jarvis`) da a la app del asistente los mismos datos

@@ -12,24 +12,28 @@ import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import es.altamirano.tiempo.core.Sky
+import es.altamirano.tiempo.core.SunMoon
 import es.altamirano.tiempo.core.skyOf
+import java.time.Instant
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * Los iconos del tiempo de los widgets, dibujados aquí (Glance no pinta vectores con degradado y
- * los emojis salen con el estilo de cada móvil). Inspirados en el aire de Breezy Weather pero
- * propios: sol con halo, luna en creciente, nubes con volumen, gotas, copos, rayo y niebla.
- * Todo en un lienzo de 100 × 100 que se escala; cada icono se guarda la primera vez.
+ * Los iconos del tiempo de la app y de los widgets, dibujados aquí (Glance no pinta vectores con
+ * degradado y los emojis salen con el estilo de cada móvil). Desde la 0.5.0, el diseño es el de la
+ * tarjeta del tiempo de Home Assistant: nubes redondas, sol con rayos, la luna en su fase, gotas,
+ * copos, rayo y niebla, y se pueden animar. Todo en un lienzo de 100 × 100 que se escala; los
+ * quietos se guardan la primera vez.
  */
 object WeatherIcons {
     private val cache = HashMap<String, Bitmap>()
 
-    /** El icono de un código de cielo de AEMET (los de Open-Meteo y el IPMA ya vienen traducidos a ellos). */
-    fun sky(context: Context, code: String?, sizeDp: Int): Bitmap {
+    /** El icono de un código de cielo de AEMET (los de Open-Meteo y el IPMA ya vienen traducidos a ellos), de noche con la luna de hoy. */
+    fun sky(context: Context, code: String?, sizeDp: Int, phase: Double = SunMoon.phaseFraction(Instant.now())): Bitmap {
         val px = (sizeDp * context.resources.displayMetrics.density).roundToInt().coerceAtLeast(8)
-        return synchronized(cache) { cache.getOrPut("sky:$code:$px") { draw(px) { c -> paintSky(c, code) } } }
+        val step = if (code?.endsWith("n") == true) (phase * 60).roundToInt() else 0
+        return synchronized(cache) { cache.getOrPut("sky:$code:$px:$step") { draw(px) { c -> paintSky(c, code, phase, onSky = true) } } }
     }
 
     /** Iconos pequeños de una tinta: gota (humedad), viento, casa, orto y ocaso. */
@@ -55,136 +59,137 @@ object WeatherIcons {
 
     private fun paint() = Paint(Paint.ANTI_ALIAS_FLAG)
 
-    // --- Piezas ----------------------------------------------------------------------------
+    // --- Piezas (diseño de la tarjeta del tiempo de Home Assistant, lienzo de 64 × 64) --------
 
-    private fun sun(c: Canvas, cx: Float, cy: Float, r: Float) {
-        val p = paint()
-        // Halo suave y rayos cortos redondeados.
-        p.shader = RadialGradient(cx, cy, r * 1.9f, intArrayOf(0x55FFD54F, 0x00FFD54F), null, Shader.TileMode.CLAMP)
-        c.drawCircle(cx, cy, r * 1.9f, p); p.shader = null
-        p.color = 0xFFFFB300.toInt(); p.strokeWidth = r * 0.22f; p.strokeCap = Paint.Cap.ROUND; p.style = Paint.Style.STROKE
+    private const val U = 100f / 64f                       // de su lienzo al nuestro
+    private const val SUN = 0xFFFFC52E.toInt()
+    private val CLOUD: Path by lazy { androidx.core.graphics.PathParser.createPathFromPathData("M18 46a11 11 0 0 1-1-21.9A15 15 0 0 1 46 20.5a12.5 12.5 0 0 1 2 25.5z") }
+    private val BOLT: Path by lazy { androidx.core.graphics.PathParser.createPathFromPathData("M33 38l-8 12h6l-3 10 11-14h-6l4-8z") }
+
+    private fun stroke(argb: Int, width: Float) = paint().apply { color = argb; strokeWidth = width; strokeCap = Paint.Cap.ROUND; style = Paint.Style.STROKE }
+
+    private fun sun(c: Canvas, x: Float, y: Float, r: Float, t: Float) {
+        val halo = paint().apply { shader = RadialGradient(x, y, r * 2.1f, intArrayOf(0x4DFFD54F, 0x00FFD54F), null, Shader.TileMode.CLAMP) }
+        c.drawCircle(x, y, r * 2.1f, halo)
+        val p = stroke(SUN, r * 0.2f)
         for (i in 0 until 8) {
-            val a = Math.PI / 4 * i
-            c.drawLine(cx + (cos(a) * r * 1.3).toFloat(), cy + (sin(a) * r * 1.3).toFloat(), cx + (cos(a) * r * 1.6).toFloat(), cy + (sin(a) * r * 1.6).toFloat(), p)
+            val a = Math.PI / 4 * i + t * 2 * Math.PI / 40       // una vuelta cada 40 s
+            c.drawLine(x + (cos(a) * r * 1.35).toFloat(), y + (sin(a) * r * 1.35).toFloat(), x + (cos(a) * r * 1.75).toFloat(), y + (sin(a) * r * 1.75).toFloat(), p)
         }
-        p.style = Paint.Style.FILL; p.color = 0xFF000000.toInt()
-        p.shader = LinearGradient(cx - r, cy - r, cx + r, cy + r, 0xFFFFE27A.toInt(), 0xFFFFA000.toInt(), Shader.TileMode.CLAMP)
-        c.drawCircle(cx, cy, r, p)
+        c.drawCircle(x, y, r, paint().apply { color = SUN })
     }
 
-    private fun crescent(c: Canvas, cx: Float, cy: Float, r: Float) {
-        val layer = c.saveLayer(cx - r * 2, cy - r * 2, cx + r * 2, cy + r * 2, null)
-        val p = paint()
-        p.shader = RadialGradient(cx, cy, r * 1.7f, intArrayOf(0x40B9CCFF, 0x00B9CCFF), null, Shader.TileMode.CLAMP)
-        c.drawCircle(cx, cy, r * 1.7f, p)
-        p.color = 0xFF000000.toInt()
-        p.shader = LinearGradient(cx - r, cy - r, cx + r, cy + r, 0xFFF3F6FF.toInt(), 0xFFA9BEF2.toInt(), Shader.TileMode.CLAMP)
-        c.drawCircle(cx, cy, r, p)
-        p.shader = null; p.color = 0xFF000000.toInt(); p.xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
-        c.drawCircle(cx + r * 0.55f, cy - r * 0.38f, r * 0.86f, p)
-        c.restoreToCount(layer)
+    /** La luna en su fase: el disco en sombra, la parte iluminada y unas manchas. `phase`: `SunMoon.phaseFraction`. */
+    private fun moonDisc(c: Canvas, x: Float, y: Float, r: Float, phase: Double) {
+        c.drawCircle(x, y, r, paint().apply { color = 0xFF56627F.toInt() })
+        val k = cos(phase * 2 * Math.PI)                          // 1 nueva, −1 llena
+        val lit = Path()
+        if (k < -0.99) lit.addCircle(x, y, r, Path.Direction.CW) else if (k < 0.99) {
+            // El limbo iluminado (derecha al crecer, en el hemisferio norte) y vuelta por el terminador, media elipse.
+            val waxing = phase < 0.5
+            val rx = (kotlin.math.abs(k) * r).toFloat()
+            lit.arcTo(RectF(x - r, y - r, x + r, y + r), -90f, if (waxing) 180f else -180f, true)
+            lit.arcTo(RectF(x - rx, y - r, x + rx, y + r), 90f, if ((k < 0) == waxing) 180f else -180f, false)
+            lit.close()
+        }
+        c.drawPath(lit, paint().apply { color = 0xFFF6E7AE.toInt() })
+        val sea = paint().apply { color = 0x2B8B7A45 }
+        for ((a, b, q) in listOf(Triple(-.3f, -.35f, .24f), Triple(.28f, -.18f, .17f), Triple(-.12f, .25f, .2f), Triple(.38f, .38f, .12f), Triple(-.52f, .12f, .12f)))
+            c.drawCircle(x + a * r, y + b * r, q * r, sea)
     }
 
-    /** Una nube de tres lóbulos sobre una base plana; `dark` para las de lluvia y tormenta. */
-    private fun cloud(c: Canvas, x: Float, y: Float, w: Float, dark: Boolean, back: Boolean = false) {
-        val h = w * 0.58f
-        val path = Path().apply {
-            addRoundRect(RectF(x, y + h * 0.45f, x + w, y + h), h * 0.28f, h * 0.28f, Path.Direction.CW)
-            addCircle(x + w * 0.30f, y + h * 0.50f, w * 0.20f, Path.Direction.CW)
-            addCircle(x + w * 0.56f, y + h * 0.36f, w * 0.27f, Path.Direction.CW)
-            addCircle(x + w * 0.80f, y + h * 0.60f, w * 0.17f, Path.Direction.CW)
-        }
-        val p = paint()
-        // Sombra debajo, para que la nube se separe del fondo verde.
-        c.save(); c.translate(0f, w * 0.045f)
-        p.color = 0x2A0B2236; c.drawPath(path, p)
+    private fun cloud(c: Canvas, argb: Int, dx: Float = 0f, dy: Float = 0f, k: Float = 1f) {
+        c.save(); c.translate(dx, dy); c.scale(k, k)
+        // Un borde fino azulado: sin él, la nube blanca se pierde en las tarjetas blancas.
+        c.save(); c.translate(0f, 1.1f); c.drawPath(CLOUD, paint().apply { color = 0x26324B64 }); c.restore()
+        c.drawPath(CLOUD, stroke(0x59324B64, 1.5f))
+        c.drawPath(CLOUD, paint().apply { color = argb })
         c.restore()
-        val (top, bottom) = when {
-            dark && back -> 0xFF8C9BA8.toInt() to 0xFF64727F.toInt()
-            dark -> 0xFFB7C3CD.toInt() to 0xFF7D8C99.toInt()
-            back -> 0xFFE4EAF0.toInt() to 0xFFC3CDD7.toInt()
-            else -> 0xFFFFFFFF.toInt() to 0xFFDDE5EC.toInt()
-        }
-        // Otro Paint: el alfa de la sombra también apagaría el degradado.
-        c.drawPath(path, paint().apply { shader = LinearGradient(0f, y, 0f, y + h, top, bottom, Shader.TileMode.CLAMP) })
     }
 
-    private fun drops(c: Canvas, x: Float, y: Float, n: Int) {
-        val p = paint().apply { color = 0xFF3FB5F5.toInt(); strokeWidth = 5.5f; strokeCap = Paint.Cap.ROUND; style = Paint.Style.STROKE }
-        val gap = 15f
-        val x0 = x - gap * (n - 1) / 2
-        for (i in 0 until n) { val dx = x0 + gap * i; val dy = if (i % 2 == 0) 0f else 6f; c.drawLine(dx + 3, y + dy, dx - 2, y + dy + 12, p) }
+    /** Cae y se desvanece: (cuánto ha bajado, alfa) de la gota `i` en el segundo `t`; quieta, entera. */
+    private fun fall(t: Float, i: Int, period: Float): Pair<Float, Int> {
+        if (t < 0) return 0f to 255
+        val f = ((t / period + i * 0.37f) % 1f)
+        return (-4f + 10f * f) to (255 * (if (f < 0.3f) f / 0.3f else (1 - f) / 0.7f)).roundToInt().coerceIn(0, 255)
     }
 
-    private fun flakes(c: Canvas, x: Float, y: Float, n: Int) {
-        val p = paint().apply { color = 0xFFFFFFFF.toInt(); strokeWidth = 2.6f; strokeCap = Paint.Cap.ROUND; style = Paint.Style.STROKE }
-        val o = paint().apply { color = 0x553D7FB8; strokeWidth = 5.2f; strokeCap = Paint.Cap.ROUND; style = Paint.Style.STROKE }
-        val gap = 17f
-        val x0 = x - gap * (n - 1) / 2
+    private fun drops(c: Canvas, n: Int, x0: Float, width: Float, t: Float, onSky: Boolean) {
         for (i in 0 until n) {
-            val cx = x0 + gap * i; val cy = y + if (i % 2 == 0) 2f else 10f
-            for (pp in listOf(o, p)) for (k in 0 until 3) {
-                val a = Math.PI / 3 * k
-                c.drawLine(cx - (cos(a) * 6).toFloat(), cy - (sin(a) * 6).toFloat(), cx + (cos(a) * 6).toFloat(), cy + (sin(a) * 6).toFloat(), pp)
-            }
+            val x = x0 + if (n > 1) width * i / (n - 1) else width / 2
+            val (dy, a) = fall(t, i, 1.2f)
+            c.drawLine(x, 49f + dy, x - 2f, 56f + dy, stroke(if (onSky) 0xFFA5DCFF.toInt() else 0xFF3C9BE6.toInt(), 2.9f).apply { alpha = a })
         }
     }
 
-    private fun bolt(c: Canvas, x: Float, y: Float) {
-        val path = Path().apply {
-            moveTo(x + 4, y); lineTo(x - 9, y + 19); lineTo(x - 1, y + 19); lineTo(x - 6, y + 34)
-            lineTo(x + 10, y + 12); lineTo(x + 2, y + 12); lineTo(x + 8, y); close()
+    private fun flakes(c: Canvas, n: Int, x0: Float, t: Float) {
+        for (i in 0 until n) {
+            val (dy, a) = fall(t, i, 2.4f)
+            val x = x0 + 11f * i; val y = 53f + dy + if (i % 2 == 1) 3f else 0f
+            c.drawCircle(x, y, 2.5f, paint().apply { color = 0xFFFFFFFF.toInt(); alpha = a })
+            c.drawCircle(x, y, 2.5f, stroke(0xFF8FB0CB.toInt(), .8f).apply { alpha = a })
         }
-        val p = paint()
-        p.shader = LinearGradient(0f, y, 0f, y + 34, 0xFFFFE066.toInt(), 0xFFFFA000.toInt(), Shader.TileMode.CLAMP)
-        c.drawPath(path, p); p.shader = null
-        p.style = Paint.Style.STROKE; p.strokeWidth = 1.5f; p.color = 0x66B26A00; p.strokeJoin = Paint.Join.ROUND
-        c.drawPath(path, p)
     }
 
-    private fun fog(c: Canvas, y: Float, lines: Int) {
-        val p = paint().apply { strokeWidth = 6f; strokeCap = Paint.Cap.ROUND; style = Paint.Style.STROKE }
-        for (i in 0 until lines) {
-            p.color = if (i % 2 == 0) 0xE6E8EEF3.toInt() else 0xB3D5DEE6.toInt()
-            val inset = if (i % 2 == 0) 18f else 28f
-            c.drawLine(inset, y + i * 11f, 100 - inset, y + i * 11f, p)
+    private fun bolt(c: Canvas, dx: Float, t: Float) {
+        // Dos fogonazos cada 4 s.
+        val f = if (t < 0) 0f else (t % 4f) / 4f
+        val dim = f in 0.89f..0.92f || f in 0.95f..0.98f
+        c.save(); c.translate(dx, 0f)
+        c.drawPath(BOLT, paint().apply { color = SUN; alpha = if (dim) 70 else 255 })
+        c.restore()
+    }
+
+    private fun mist(c: Canvas, y0: Float, t: Float) {
+        for (i in 0 until 3) {
+            val sway = if (t < 0) 0f else (sin(t * 2 * Math.PI / 10 + i) * 3.5).toFloat()
+            c.drawLine(14f + i * 3 + sway, y0 + i * 6, 50f - i * 2 + sway, y0 + i * 6, stroke(if (i % 2 == 0) 0xFFB4C0CA.toInt() else 0xFFC9D2DA.toInt(), 3f))
         }
     }
 
     // --- Cielos ----------------------------------------------------------------------------
 
-    private fun paintSky(c: Canvas, code: String?) {
+    private const val WHITE = 0xFFF1F5F8.toInt()
+    private const val BACK = 0xFFC3CED8.toInt()
+    private const val WET = 0xFFCDD7E0.toInt()
+    private const val DARK = 0xFFAAB4C2.toInt()
+
+    /**
+     * Pinta un cielo en un lienzo de 100 × 100. `phase`: por dónde va la luna (sólo se ve de noche);
+     * `t`: los segundos de la animación, o negativo para el icono quieto (listas y widgets).
+     * `onSky`: va sobre un cielo de color, no sobre una tarjeta: la lluvia, en claro.
+     */
+    fun paintSky(canvas: Canvas, code: String?, phase: Double, t: Float = -1f, onSky: Boolean = false) {
         val n = code?.filter { it.isDigit() }?.toIntOrNull() ?: 0
         val night = code?.endsWith("n") == true
-        fun orb(cx: Float, cy: Float, r: Float) = if (night) crescent(c, cx, cy, r * 1.05f) else sun(c, cx, cy, r)
+        val still = if (t < 0) 0f else t
+        val c = canvas
+        c.save(); c.scale(U, U)
+        fun orb(x: Float, y: Float, r: Float) = if (night) moonDisc(c, x, y, r * 1.25f, phase) else sun(c, x, y, r, still)
         when (skyOf(code)) {
-            Sky.CLEAR -> sun(c, 50f, 50f, 22f)
-            Sky.CLEAR_NIGHT -> crescent(c, 50f, 50f, 28f)
-            Sky.PARTLY, Sky.PARTLY_NIGHT, Sky.HIGH_CLOUDS -> {
-                // 12 poco nuboso: el sol manda; 13 intervalos y 17 nubes altas: más nube.
-                if (n == 12) { orb(58f, 40f, 19f); cloud(c, 14f, 50f, 52f, false) }
-                else { orb(62f, 36f, 17f); cloud(c, 12f, 44f, 66f, false) }
-            }
-            Sky.CLOUDY -> {
-                if (n == 14) { orb(68f, 32f, 13f); cloud(c, 10f, 38f, 74f, false) }
-                else { cloud(c, 38f, 22f, 52f, false, back = true); cloud(c, 10f, 40f, 70f, false) }
-            }
+            Sky.CLEAR, Sky.CLEAR_NIGHT -> if (night) moonDisc(c, 32f, 32f, 18f, phase) else sun(c, 32f, 32f, 14f, still)
+            Sky.PARTLY, Sky.PARTLY_NIGHT, Sky.HIGH_CLOUDS ->
+                if (n == 12) { orb(38f, 25f, 12.5f); cloud(c, WHITE, 1f, 22f, .7f) }          // poco nuboso: manda el sol
+                else { orb(43f, 21f, 10f); cloud(c, WHITE, -3f, 9f, .95f) }
+            Sky.CLOUDY -> if (n == 14) { orb(47f, 19f, 8f); cloud(c, WHITE, 0f, 6f) }
+                else { cloud(c, BACK, 12f, -3f, .8f); cloud(c, WHITE, -3f, 8f, .95f) }
             Sky.RAIN -> {
-                if (n == 23) orb(68f, 26f, 12f) else cloud(c, 40f, 14f, 48f, true, back = true)
-                cloud(c, 12f, 28f, 72f, n >= 25); drops(c, 48f, 76f, 3)
+                if (n == 23) orb(47f, 14f, 8f) else if (n >= 25) cloud(c, DARK, 14f, -7f, .75f)
+                cloud(c, if (n >= 25) BACK else WET, 0f, -3f); drops(c, if (n >= 25) 4 else 3, 21f, 24f, t, onSky)
             }
-            Sky.SHOWER -> { orb(66f, 28f, 14f); cloud(c, 12f, 32f, 68f, false); drops(c, 46f, 76f, 2) }
-            Sky.THUNDER -> { cloud(c, 40f, 12f, 48f, true, back = true); cloud(c, 12f, 26f, 72f, true); bolt(c, 50f, 60f) }
-            Sky.THUNDER_RAIN -> { cloud(c, 40f, 12f, 48f, true, back = true); cloud(c, 12f, 26f, 72f, true); bolt(c, 56f, 60f); drops(c, 32f, 72f, 2) }
-            Sky.SNOW -> { cloud(c, 12f, 22f, 76f, false); flakes(c, 50f, 74f, 3) }
-            Sky.LIGHT_SNOW -> { orb(66f, 28f, 14f); cloud(c, 12f, 30f, 70f, false); flakes(c, 46f, 76f, 2) }
-            Sky.FOG -> { cloud(c, 16f, 18f, 68f, false, back = true); fog(c, 60f, 3) }
-            Sky.MIST -> { orb(50f, 36f, 16f); fog(c, 58f, 3) }
-            Sky.UNKNOWN -> cloud(c, 14f, 32f, 72f, false, back = true)
+            Sky.SHOWER -> { orb(46f, 16f, 9f); cloud(c, WHITE, -1f, -1f, .97f); drops(c, 2, 26f, 12f, t, onSky) }
+            Sky.THUNDER -> { cloud(c, DARK, 12f, -8f, .8f); cloud(c, DARK, 0f, -5f); bolt(c, 0f, t) }
+            Sky.THUNDER_RAIN -> { cloud(c, DARK, 12f, -8f, .8f); cloud(c, DARK, 0f, -5f); drops(c, 2, 19f, 5f, t, onSky); bolt(c, 7f, t) }
+            Sky.SNOW -> { cloud(c, 0xFFE3EBF2.toInt(), 0f, -4f); flakes(c, 3, 21f, t) }
+            Sky.LIGHT_SNOW -> { orb(46f, 15f, 9f); cloud(c, WHITE, -1f, -2f, .97f); flakes(c, 2, 27f, t) }
+            Sky.FOG -> { cloud(c, 0xFFDFE5EA.toInt(), 0f, -6f, .95f); mist(c, 46f, t) }
+            Sky.MIST -> { orb(32f, 24f, 11f); mist(c, 43f, t) }
+            Sky.UNKNOWN -> cloud(c, BACK)
         }
+        c.restore()
     }
 
-    private fun paintGlyph(c: Canvas, kind: String, ink: Int) {
+    fun paintGlyph(c: Canvas, kind: String, ink: Int) {
         val p = paint().apply { color = ink }
         when (kind) {
             "drop" -> c.drawPath(Path().apply {

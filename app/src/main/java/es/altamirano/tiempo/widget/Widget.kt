@@ -11,11 +11,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import es.altamirano.tiempo.ui.Text
@@ -78,9 +80,15 @@ import es.altamirano.tiempo.core.upcomingDays
 import es.altamirano.tiempo.data.CityWeather
 import es.altamirano.tiempo.data.LocationStore
 import es.altamirano.tiempo.data.SavedLocation
+import es.altamirano.tiempo.data.WidgetBackground
+import es.altamirano.tiempo.core.isNight
+import es.altamirano.tiempo.core.joinSummary
+import es.altamirano.tiempo.core.nightCode
+import es.altamirano.tiempo.core.sceneOf
+import es.altamirano.tiempo.core.skyGradient
+import es.altamirano.tiempo.core.skySummary
 import es.altamirano.tiempo.ui.Green
 import es.altamirano.tiempo.ui.TiempoTheme
-import es.altamirano.tiempo.ui.skyEmoji
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -102,6 +110,8 @@ data class Snapshot(
     val name: String, val temp: Int?, val max: Int?, val min: Int?, val sky: String?, val skyText: String?,
     val hourly: List<HourPoint> = emptyList(), val alertLevel: Int = 0, val alert: String? = null, val at: Long = 0,
     val humidity: Int? = null, val windKmh: Int? = null, val daily: List<DayPoint> = emptyList(),
+    /** El resumen de las próximas 24 h, por trozos y en español (`skySummary`). */
+    val summary: List<String> = emptyList(),
 )
 
 private val json = Json { ignoreUnknownKeys = true }
@@ -122,15 +132,15 @@ class WidgetSnapshots(private val context: Context) {
         val temp = freshObsTemp(w.obs.latestTemp()) ?: hours.firstOrNull()?.temp ?: w.obs.latestTemp()?.ta ?: today?.temperatura?.maxima
         val top = w.alerts.maxByOrNull { it.level }
         val s = Snapshot(loc.name, temp?.roundToInt(), today?.temperatura?.maxima?.roundToInt(), today?.temperatura?.minima?.roundToInt(),
-            sky?.value, sky?.descripcion,
-            hours.drop(1).take(6).map { HourPoint(it.hour, it.temp.roundToInt(), it.sky, it.prob) },
+            nightCode(sky?.value, isNight(now, loc.lat, loc.lon, loc.zone)), sky?.descripcion,
+            hours.drop(1).take(6).map { HourPoint(it.hour, it.temp.roundToInt(), nightCode(it.sky, isNight(it.date.atTime(it.hour, 0), loc.lat, loc.lon, loc.zone)), it.prob) },
             top?.level?.ordinal ?: 0, top?.phenomenon, System.currentTimeMillis(),
             humidity = w.obs.latest { it.hr }?.roundToInt(), windKmh = w.obs.latest { it.vv }?.let { (it * 3.6).roundToInt() },
             daily = days.take(5).map { d ->
                 DayPoint(d.fecha?.take(10) ?: "", d.temperatura?.minima?.roundToInt(), d.temperatura?.maxima?.roundToInt(),
                     es.altamirano.tiempo.core.pickPeriod(d.estadoCielo)?.value,
                     (es.altamirano.tiempo.core.pickPeriod(d.probPrecipitacion)?.value ?: es.altamirano.tiempo.core.maxOfDay(d.probPrecipitacion)?.value)?.toIntOrNull())
-            })
+            }, summary = skySummary(hours, today))
         prefs.edit().putString(LocationStore.keyOf(loc), json.encodeToString(Snapshot.serializer(), s)).apply()
         requestUpdate()
     }
@@ -224,7 +234,7 @@ private fun hourCurve(context: Context, temps: List<Int>, probs: List<Int?>, wid
  * con la lluvia al pie y los cinco días con su barra en la escala de la semana.
  */
 class WeatherWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Responsive(setOf(DpSize(110.dp, 110.dp), DpSize(250.dp, 110.dp), DpSize(250.dp, 250.dp)))
+    override val sizeMode = SizeMode.Responsive(setOf(DpSize(110.dp, 110.dp), DpSize(250.dp, 110.dp), DpSize(250.dp, 250.dp), DpSize(250.dp, 390.dp)))
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val app = context.app
@@ -232,11 +242,11 @@ class WeatherWidget : GlanceAppWidget() {
         provideContent {
             // Se lee dentro, según el sello: si no, un widget recién puesto se quedaba con lo de antes de configurarlo.
             val stamp = widgetStamp()
-            val (snap, tempBg, scale) = androidx.compose.runtime.remember(stamp) {
+            val (snap, background, scale) = androidx.compose.runtime.remember(stamp) {
                 val key = app.settings.widgetCity(widgetId) ?: LocationStore.keyOf(app.locations.all().first())
-                Triple(app.snapshots.get(key), app.settings.widgetTempBackground(widgetId), app.settings.tempScale.value)
+                Triple(app.snapshots.get(key), app.settings.widgetBackground(widgetId), app.settings.tempScale.value)
             }
-            androidx.compose.runtime.CompositionLocalProvider(LocalWidgetOpacity provides opacity(app, widgetId, stamp)) { Content(context, snap, tempBg, scale) }
+            androidx.compose.runtime.CompositionLocalProvider(LocalWidgetOpacity provides opacity(app, widgetId, stamp)) { Content(context, snap, background, scale) }
         }
     }
 
@@ -249,17 +259,23 @@ class WeatherWidget : GlanceAppWidget() {
             hourly = listOf(22, 24, 26, 25, 23, 20).mapIndexed { i, t -> HourPoint((hour + i + 1) % 24, t, if (i < 4) "12" else "13", if (i < 4) 0 else 20) },
             humidity = 45, windKmh = 12, at = System.currentTimeMillis(),
             daily = listOf(14 to 26, 15 to 27, 13 to 22, 11 to 19, 12 to 23).mapIndexed { i, (lo, hi) ->
-                DayPoint(today.plusDays(i.toLong()).toString(), lo, hi, if (i == 2) "25" else "12", if (i == 2) 70 else 5) })
-        provideContent { Content(context, sample, true, scale) }
+                DayPoint(today.plusDays(i.toLong()).toString(), lo, hi, if (i == 2) "25" else "12", if (i == 2) 70 else 5) },
+            summary = listOf("Sin lluvia en las próximas 24 h"))
+        provideContent { Content(context, sample, WidgetBackground.SKY, scale) }
     }
 
     @androidx.compose.runtime.Composable
-    internal fun Content(context: Context, s: Snapshot?, tempBg: Boolean, scale: es.altamirano.tiempo.core.TempScale) {
+    internal fun Content(context: Context, s: Snapshot?, background: WidgetBackground, scale: es.altamirano.tiempo.core.TempScale) {
         val size = LocalSize.current
         val large = size.width >= 250.dp && size.height >= 250.dp
         val medium = !large && size.width >= 250.dp
         val temp = s?.temp?.toDouble()
-        val (top, bottom) = if (tempBg && temp != null) TempPalette.gradient(temp, scale) else (0x37D094 to 0x0B6F53)
+        val tempBg = background == WidgetBackground.TEMP
+        val (top, bottom) = when {
+            tempBg && temp != null -> TempPalette.gradient(temp, scale)
+            background == WidgetBackground.GREEN -> 0x37D094 to 0x0B6F53
+            else -> skyGradient(sceneOf(s?.sky), s?.sky?.endsWith("n") == true)
+        }
         val dark = tempBg && temp != null && TempPalette.prefersDarkInk(temp, scale)
         val inkColor = if (dark) Color(0xFF0B2236) else Color.White
         val inkArgb = if (dark) 0xFF0B2236.toInt() else 0xFFFFFFFF.toInt()
@@ -325,6 +341,8 @@ class WeatherWidget : GlanceAppWidget() {
                             }
                         }
                     }
+                    // El resumen, sólo en el widget alto (4×5 o más): en el 4×4 aplasta los días.
+                    if (s.summary.isNotEmpty() && size.height >= 390.dp) Text(joinSummary(s.summary), GlanceModifier.padding(top = 2.dp, bottom = 4.dp), maxLines = 1, style = TextStyle(color = ink, fontSize = 13.sp, fontWeight = FontWeight.Medium))
                     // Las horas: hora e icono; debajo la curva con su temperatura y la lluvia al pie.
                     val hs = s.hourly.take(6)
                     Row(GlanceModifier.fillMaxWidth()) {
@@ -470,7 +488,8 @@ class WidgetConfigActivity : ComponentActivity() {
         fun done() { refresh(); ok(); finish() }
         setContent {
             TiempoTheme {
-                var tempBg by remember { mutableStateOf(app.settings.widgetTempBackground(id, default = kind == "weather")) }
+                var tempBg by remember { mutableStateOf(app.settings.widgetTempBackground(id, default = false)) }
+                var background by remember { mutableStateOf(app.settings.widgetBackground(id)) }
                 var opacity by remember { mutableStateOf(app.settings.widgetOpacity(id).toFloat()) }
                 var city by remember { mutableStateOf(app.settings.widgetCity(id)) }
                 var port by remember { mutableStateOf(app.settings.widgetPort(id) ?: app.settings.tidePort.value) }
@@ -485,7 +504,18 @@ class WidgetConfigActivity : ComponentActivity() {
                                 androidx.compose.material3.Button(onClick = { done() }) { Text("Listo") }
                             }
                         }
-                        if (kind == "weather" || kind == "netatmo") item {
+                        if (kind == "weather") item {
+                            Column(Modifier.padding(top = 12.dp)) {
+                                Text("Fondo", style = MaterialTheme.typography.titleSmall, color = Green)
+                                androidx.compose.material3.SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                                    WidgetBackground.entries.forEachIndexed { i, b ->
+                                        SegmentedButton(background == b, { background = b; app.settings.setWidgetBackground(id, b); ok(); refresh() },
+                                            androidx.compose.material3.SegmentedButtonDefaults.itemShape(i, WidgetBackground.entries.size)) { Text(b.label, maxLines = 1) }
+                                    }
+                                }
+                            }
+                        }
+                        if (kind == "netatmo") item {
                             Row(Modifier.padding(top = 12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                 Text("Color según la temperatura", Modifier.weight(1f))
                                 Switch(tempBg, { tempBg = it; app.settings.setWidgetTempBackground(id, it); ok(); refresh() })
@@ -519,7 +549,8 @@ class WidgetConfigActivity : ComponentActivity() {
                                         trailingContent = if (key == (city ?: LocationStore.keyOf(locs.first()))) { { Text("✓", color = Green) } } else null,
                                         modifier = Modifier.clickable {
                                             city = key
-                                            app.settings.setWidget(id, key, tempBg)
+                                            app.settings.setWidgetCity(id, key)
+                                            if (kind == "weather") app.settings.setWidgetBackground(id, background)
                                             if (kind == "weather") app.scope.launch { runCatching { app.weather.load(l) }.getOrNull()?.let { app.snapshots.save(l, it) }; refresh() }
                                             done()
                                         })
@@ -562,6 +593,13 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
                 PeriodicWorkRequestBuilder<HourlyWorker>(1, TimeUnit.HOURS).build())
         }
     }
+}
+
+/** Al estrenar la 0.5.0, los widgets de Tiempo ya puestos se quedan con el fondo que tenían (`Settings.keepOldBackgrounds`). */
+suspend fun keepOldWidgetBackgrounds(context: Context) {
+    val gm = GlanceAppWidgetManager(context)
+    val ids = runCatching { gm.getGlanceIds(WeatherWidget::class.java).map { gm.getAppWidgetId(it) } }.getOrNull() ?: return
+    context.app.settings.keepOldBackgrounds(ids)
 }
 
 /** ¿Algún widget de Tiempo enseña la ubicación actual? (sin ciudad guardada, es la primera). */

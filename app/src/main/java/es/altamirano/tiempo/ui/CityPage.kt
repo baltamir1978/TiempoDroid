@@ -61,6 +61,7 @@ import es.altamirano.tiempo.core.latest
 import es.altamirano.tiempo.core.latestTemp
 import es.altamirano.tiempo.core.maxOfDay
 import es.altamirano.tiempo.core.nextHours
+import es.altamirano.tiempo.core.nightCode
 import es.altamirano.tiempo.core.parseObsTime
 import es.altamirano.tiempo.core.pickPeriod
 import es.altamirano.tiempo.core.pollenLevel
@@ -97,10 +98,8 @@ fun CityPage(loc: SavedLocation, w: CityWeather) {
                 }
             }
         } else {
-            item { NowCard(w, hours, now) }
+            item { SkyCard(loc, w, hours, now) }
             if (loc.stationName != null || loc.isCurrent || loc.isPortuguese) item { PlaceCard(loc) }
-            if (hours.isNotEmpty()) item { HourlyCard(hours) }
-            if (hours.size > 2) item { TempChart(hours.take(25)) }
             item { DailyCard(w, now.toLocalDate()) }
             w.daily.upcomingDays(now.toLocalDate()).firstOrNull()?.let { item { TodayDetails(it) } }
             if (!w.obs.isNullOrEmpty() && (w.source == "AEMET" || w.source?.startsWith("IPMA") == true)) item { ObservationCard(w, loc) }
@@ -143,45 +142,6 @@ private fun Alerts(w: CityWeather, zone: ZoneId) {
                 }
             }
         }
-    }
-}
-
-/** La tarjeta grande: la temperatura de la estación si es reciente; si no, la de esta hora. */
-@Composable
-private fun NowCard(w: CityWeather, hours: List<HourEntry>, now: LocalDateTime) {
-    val today = w.daily.upcomingDays(now.toLocalDate()).firstOrNull()
-    val current = freshObsTemp(w.obs.latestTemp()) ?: hours.firstOrNull()?.temp ?: w.obs.latestTemp()?.ta
-    val sky = w.hourly.skyNow(now.hour) ?: today?.estadoCielo?.let { pickPeriod(it) }
-    val hum = w.obs.latest { it.hr }
-    val wind = w.obs.latest { it.vv }?.let { (it * 3.6).roundToInt() }
-    val gust = w.obs.latest { it.vmax }?.let { (it * 3.6).roundToInt() }
-    val rain = w.obs.latest { it.prec }
-    val (icon, tint) = skyIcon(sky?.value)
-    Row(Modifier.fillMaxWidth().shadow(8.dp, RoundedCornerShape(16.dp), spotColor = GreenDeep.copy(alpha = 0.3f))
-        .clip(RoundedCornerShape(16.dp)).background(HeroGradient).padding(16.dp)) {
-        Icon(icon, null, Modifier.size(60.dp), tint = if (tint == Color(0xFF8E8E93)) Color.White else tint)
-        Column(Modifier.weight(1f).padding(start = 16.dp)) {
-            Text(current?.let { "${it.roundToInt()}°" } ?: today?.temperatura?.maxima?.let { "${it.roundToInt()}°" } ?: "—",
-                fontSize = 46.sp, fontWeight = FontWeight.Light, color = Color.White)
-            Text(sky?.descripcion ?: "—", fontSize = 15.sp, color = Color.White.copy(alpha = 0.9f))
-            Row {
-                r(today?.temperatura?.maxima)?.let { Text("↑$it°  ", color = Color.White, fontSize = 13.sp) }
-                r(today?.temperatura?.minima)?.let { Text("↓$it°", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp) }
-            }
-        }
-        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            hum?.let { HeroStat("💧", "${it.roundToInt()}%", "Humedad") }
-            wind?.let { HeroStat("💨", "$it km/h", if ((gust ?: 0) > 0) "racha $gust" else "Viento") }
-            rain?.takeIf { it > 0 }?.let { HeroStat("🌧", String.format(Locale.getDefault(), "%.1f L/m²", it), "Lluvia 1h") }
-        }
-    }
-}
-
-@Composable
-private fun HeroStat(emoji: String, value: String, label: String) {
-    Column(horizontalAlignment = Alignment.End) {
-        Text("$emoji $value", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
-        Text(label, fontSize = 12.sp, color = Color.White.copy(alpha = 0.7f))
     }
 }
 
@@ -295,142 +255,43 @@ private fun StationRow(title: String, detail: String, selected: Boolean, onClick
 }
 
 @Composable
-private fun HourlyCard(hours: List<HourEntry>) {
-    Card {
-        Column {
-            CardTitle("Próximas 48 horas")
-            LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 12.dp, end = 12.dp, bottom = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(hours) { h ->
-                    val (icon, tint) = skyIcon(h.sky)
-                    val first = h === hours.first()
-                    Column(Modifier.clip(RoundedCornerShape(10.dp)).background(if (first) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-                        .padding(horizontal = 8.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(if (first) "Ahora" else "%02d".format(h.hour), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        Icon(icon, null, Modifier.size(26.dp).padding(vertical = 3.dp), tint = tint)
-                        Text("${h.temp.roundToInt()}°", fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                        Text(h.prob?.takeIf { it > 0 }?.let { "💧$it%" } ?: " ", fontSize = 10.sp, color = Color(0xFF007AFF))
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- * La curva de las próximas horas (`tempChartCard` de iOS): línea naranja suave con su área, eje de
- * grados con cuatro líneas, y la probabilidad de lluvia en barras azules en una franja propia por
- * debajo de la curva (`floor`…`barCeil`), con las horas debajo alineadas con sus puntos.
- */
-@Composable
-internal fun TempChart(hours: List<HourEntry>) {
-    if (hours.size < 3) return
-    val temps = hours.map { it.temp }
-    val tMin = temps.min(); val tMax = temps.max()
-    val span = maxOf(tMax - tMin, 1.0)
-    val floor = tMin - span * 0.5            // abajo del todo: la franja de la lluvia
-    val barCeil = tMin - span * 0.08         // hasta donde llega una barra del 100 %
-    val top = tMax + span * 0.12
-    val hasRain = hours.any { (it.prob ?: 0) > 0 }
-    val tickStep = maxOf(1, hours.size / 6)
-    val orange = Color(0xFFFF9500)
-    val rain = Color(0xFF007AFF).copy(alpha = 0.40f)
-    val grid = MaterialTheme.colorScheme.outlineVariant
-    val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
-    val labelStyle = androidx.compose.ui.text.TextStyle(fontSize = 10.sp, color = labelColor)
-    // Las marcas del eje: un paso «redondo» (1, 2, 5, 10…) que dé unas cuatro líneas.
-    val step = listOf(1.0, 2.0, 5.0, 10.0, 20.0).firstOrNull { (top - floor) / it <= 4.5 } ?: 20.0
-    val ticks = generateSequence(Math.ceil(floor / step) * step) { it + step }.takeWhile { it <= top }
-        .filter { it >= tMin - span * 0.05 }.toList()
-    Card {
-        Column {
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Temperatura próximas horas", Modifier.weight(1f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                if (hasRain) {
-                    Box(Modifier.size(7.dp, 9.dp).background(rain, androidx.compose.foundation.shape.RoundedCornerShape(1.dp)))
-                    Text(" lluvia   ", fontSize = 11.sp, color = labelColor)
-                }
-                Text("${tMin.roundToInt()}° / ${tMax.roundToInt()}°", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = labelColor)
-            }
-            Canvas(Modifier.fillMaxWidth().height(150.dp).padding(start = 8.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)) {
-                val axisW = 30.dp.toPx()                     // los grados, a la izquierda
-                val xLabelH = 16.dp.toPx()                   // las horas, abajo
-                val plotW = size.width - axisW; val plotH = size.height - xLabelH
-                fun x(i: Int) = axisW + plotW * i / (hours.size - 1)
-                fun y(t: Double) = (plotH * (1 - (t - floor) / (top - floor))).toFloat()
-                for (t in ticks) {
-                    val yy = y(t)
-                    drawLine(grid, Offset(axisW, yy), Offset(size.width, yy), strokeWidth = 1.dp.toPx())
-                    val lay = measurer.measure("${t.roundToInt()}°", labelStyle)
-                    drawText(lay, topLeft = Offset(axisW - lay.size.width - 6.dp.toPx(), yy - lay.size.height / 2f))
-                }
-                // Curva suave (Catmull-Rom pasada a Bézier, como `.catmullRom` en iOS).
-                val pts = hours.indices.map { Offset(x(it), y(temps[it])) }
-                val line = Path().apply {
-                    moveTo(pts[0].x, pts[0].y)
-                    for (i in 0 until pts.size - 1) {
-                        val p0 = pts[maxOf(i - 1, 0)]; val p1 = pts[i]; val p2 = pts[i + 1]; val p3 = pts[minOf(i + 2, pts.size - 1)]
-                        cubicTo(p1.x + (p2.x - p0.x) / 6, p1.y + (p2.y - p0.y) / 6, p2.x - (p3.x - p1.x) / 6, p2.y - (p3.y - p1.y) / 6, p2.x, p2.y)
-                    }
-                }
-                val area = Path().apply { addPath(line); lineTo(pts.last().x, plotH); lineTo(pts.first().x, plotH); close() }
-                drawPath(area, Brush.verticalGradient(listOf(orange.copy(alpha = 0.28f), orange.copy(alpha = 0.02f)), startY = y(tMax), endY = plotH))
-                drawPath(line, orange, style = Stroke(2.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
-                // La lluvia encima del área, en su franja, sin tocar la curva.
-                hours.forEachIndexed { i, h ->
-                    val p = h.prob ?: 0
-                    if (p > 0) drawLine(rain, Offset(x(i), y(floor)), Offset(x(i), y(floor + (barCeil - floor) * p / 100.0)),
-                        strokeWidth = 5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
-                }
-                // Las horas, cada una bajo su punto (centrada, sin salirse por los bordes).
-                for (i in hours.indices step tickStep) {
-                    val lay = measurer.measure("%02dh".format(hours[i].hour), labelStyle)
-                    val lx = (x(i) - lay.size.width / 2f).coerceIn(axisW - lay.size.width / 2f, size.width - lay.size.width.toFloat())
-                    drawText(lay, topLeft = Offset(lx, plotH + 3.dp.toPx()))
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun DailyCard(w: CityWeather, today: LocalDate) {
     val days = w.daily.upcomingDays(today).take(7)
     if (days.isEmpty()) return
     Card {
         Column {
             CardTitle("Próximos 7 días")
+            val weekMin = days.mapNotNull { it.temperatura?.minima }.minOrNull() ?: 0.0
+            val weekMax = days.mapNotNull { it.temperatura?.maxima }.maxOrNull() ?: 1.0
             days.forEachIndexed { i, d ->
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                DailyRow(d, i == 0, today)
+                DailyRow(d, i == 0, today, weekMin, weekMax)
             }
         }
     }
 }
 
 @Composable
-private fun DailyRow(d: DailyDay, first: Boolean, today: LocalDate) {
+private fun DailyRow(d: DailyDay, first: Boolean, today: LocalDate, weekMin: Double, weekMax: Double) {
     val sky = pickPeriod(d.estadoCielo)
     val prob = pickPeriod(d.probPrecipitacion)?.value?.toIntOrNull() ?: maxOfDay(d.probPrecipitacion)?.value?.toIntOrNull()
-    val (icon, tint) = skyIcon(sky?.value)
     val date = d.fecha?.take(10)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
     val label = when {
         date == null -> d.fecha ?: "—"
         first && date == today -> "Hoy"
-        else -> date.format(DateTimeFormatter.ofPattern("EEE d MMM", Spanish)).replaceFirstChar { it.uppercase() }
+        else -> date.format(DateTimeFormatter.ofPattern("EEE d", Spanish)).replaceFirstChar { it.uppercase() }
     }
-    Row(Modifier.fillMaxWidth().padding(16.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.width(96.dp), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-        Icon(icon, null, Modifier.size(24.dp), tint = tint)
-        Column(Modifier.weight(1f).padding(start = 10.dp)) {
-            Row {
-                prob?.takeIf { it > 0 }?.let { Text("💧$it%  ", fontSize = 12.sp, color = Color(0xFF007AFF)) }
-                d.uvMax?.takeIf { it > 0 }?.let { Text("☀️UV$it", fontSize = 12.sp, color = Color(0xFFFF9500)) }
-            }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.width(66.dp), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        SkyIcon(nightCode(sky?.value, false), 38.dp, label = sky?.descripcion)
+        Column(Modifier.width(54.dp).padding(start = 8.dp)) {
+            prob?.takeIf { it >= 5 }?.let { Text("$it %", fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, color = RainBlue) }
+            d.uvMax?.takeIf { it > 0 }?.let { Text("UV $it", fontSize = 11.sp, lineHeight = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
-        r(d.temperatura?.maxima)?.let { Text("$it°", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFF9500)) }
-        r(d.temperatura?.minima)?.let { Text("  $it°", fontSize = 15.sp, color = Color(0xFF007AFF)) }
+        val lo = d.temperatura?.minima; val hi = d.temperatura?.maxima
+        Text(r(lo)?.let { "$it°" } ?: "—", Modifier.width(34.dp), fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.End)
+        if (lo != null && hi != null) WeekBar(lo, hi, weekMin, weekMax, Modifier.weight(1f).padding(horizontal = 10.dp)) else Spacer(Modifier.weight(1f))
+        Text(r(hi)?.let { "$it°" } ?: "—", Modifier.width(36.dp), fontSize = 15.sp, fontWeight = FontWeight.Bold)
     }
 }
 

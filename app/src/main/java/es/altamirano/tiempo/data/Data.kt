@@ -132,9 +132,23 @@ class Settings(context: Context) {
     /** Ciudad y fondo de cada widget («Editar widget» en iOS). */
     fun widgetCity(id: Int): String? = prefs.getString("widget-$id", null)
     fun widgetTempBackground(id: Int, default: Boolean = true): Boolean = prefs.getBoolean("widget-$id-temp", default)
-    fun setWidget(id: Int, code: String?, tempBackground: Boolean) =
-        prefs.edit().putString("widget-$id", code).putBoolean("widget-$id-temp", tempBackground).apply()
+    fun setWidgetCity(id: Int, code: String?) = prefs.edit().putString("widget-$id", code).apply()
     fun setWidgetTempBackground(id: Int, on: Boolean) = prefs.edit().putBoolean("widget-$id-temp", on).apply()
+    /**
+     * El fondo del widget de Tiempo. Los que ya estaban puestos antes de la 0.5.0 siguen con el suyo
+     * ([keepOldBackgrounds]); los nuevos salen con el cielo.
+     */
+    fun widgetBackground(id: Int): WidgetBackground = prefs.getString("widget-$id-fondo", null)?.let { v -> WidgetBackground.entries.firstOrNull { it.name == v } }
+        ?: if (prefs.getBoolean("fondos-0.5", false)) WidgetBackground.SKY else oldBackground(id)
+    fun setWidgetBackground(id: Int, b: WidgetBackground) = prefs.edit().putString("widget-$id-fondo", b.name).apply()
+    private fun oldBackground(id: Int) = if (widgetTempBackground(id)) WidgetBackground.TEMP else WidgetBackground.GREEN
+    /** Una vez, al estrenar la 0.5.0: deja escrito el fondo que tenía cada widget. */
+    fun keepOldBackgrounds(ids: List<Int>) {
+        if (prefs.getBoolean("fondos-0.5", false)) return
+        val e = prefs.edit()
+        ids.filter { !prefs.contains("widget-$it-fondo") }.forEach { e.putString("widget-$it-fondo", oldBackground(it).name) }
+        e.putBoolean("fondos-0.5", true).apply()
+    }
     /** La opacidad del fondo de cada widget, en tanto por ciento (100: opaco). */
     fun widgetOpacity(id: Int): Int = prefs.getInt("widget-$id-opacidad", 100)
     fun setWidgetOpacity(id: Int, percent: Int) = prefs.edit().putInt("widget-$id-opacidad", percent.coerceIn(0, 100)).apply()
@@ -428,3 +442,6 @@ class WeatherRepo(
         }
     }
 }
+
+/** El fondo del widget de Tiempo: el cielo que hace, la escala de temperatura o el verde de la app. */
+enum class WidgetBackground(val label: String) { SKY("Cielo"), TEMP("Temperatura"), GREEN("Verde") }

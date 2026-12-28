@@ -87,6 +87,20 @@ object SunMoon {
         return MoonInfo(rise, set, phaseOf(age), illumination, age)
     }
 
+    /**
+     * Por dónde va la luna de verdad, de 0 (nueva) a 1 (nueva otra vez), 0,5 llena: la elongación con
+     * los términos principales de Meeus. Es para dibujarla; la pestaña Sol·Luna sigue con la edad
+     * media, como en iOS, que se aparta hasta medio día.
+     */
+    fun phaseFraction(at: Instant): Double {
+        val t = (julianDay(at) - 2451545.0) / 36525.0
+        val d = 297.8501921 + 445267.1114034 * t
+        val m = 357.5291092 + 35999.0502909 * t
+        val mp = 134.9633964 + 477198.8675055 * t
+        val e = d + 6.289 * sin(mp.rad) - 2.1 * sin(m.rad) + 1.274 * sin((2 * d - mp).rad) + 0.658 * sin((2 * d).rad) + 0.214 * sin((2 * mp).rad) + 0.11 * sin(d.rad)
+        return ((e % 360 + 360) % 360) / 360
+    }
+
     fun phaseOf(age: Double): MoonPhase = when {
         age < 1.85 -> MoonPhase.NEW; age < 5.54 -> MoonPhase.WAXING_CRESCENT; age < 9.23 -> MoonPhase.FIRST_QUARTER
         age < 12.92 -> MoonPhase.WAXING_GIBBOUS; age < 16.61 -> MoonPhase.FULL; age < 20.30 -> MoonPhase.WANING_GIBBOUS

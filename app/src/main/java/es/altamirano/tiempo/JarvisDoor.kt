@@ -10,6 +10,7 @@ import es.altamirano.tiempo.core.latestTemp
 import es.altamirano.tiempo.core.maxOfDay
 import es.altamirano.tiempo.core.nextHours
 import es.altamirano.tiempo.core.pickPeriod
+import es.altamirano.tiempo.core.skySummary
 import es.altamirano.tiempo.core.portsByDistance
 import es.altamirano.tiempo.core.upcomingDays
 import es.altamirano.tiempo.core.windDirection
@@ -20,6 +21,7 @@ import org.json.JSONObject
 import java.text.Normalizer
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
@@ -137,6 +139,7 @@ class JarvisDoor : JarvisLink() {
                 .put("viento_de", w.obs.latest { it.dv }?.let(::windDirection) ?: JSONObject.NULL)
                 .put("lluvia_mm", w.obs.latest { it.prec } ?: JSONObject.NULL).put("presion_hpa", w.obs.latest { it.pres } ?: JSONObject.NULL))
         }
+        out.put("resumen_24h", skySummary(w.hourly.nextHours(LocalDateTime.now(loc.zone)), w.daily.upcomingDays(LocalDate.now(loc.zone)).firstOrNull()).joinToString(" · "))
         out.put("horas", JSONArray(w.hourly.nextHours(hours = args.optInt("horas", 12).coerceIn(1, 48).toLong()).map {
             JSONObject().put("dia", it.date.toString()).put("hora", it.hour).put("temperatura", it.temp)
                 .put("cielo", it.skyText ?: JSONObject.NULL).put("prob_lluvia", it.prob ?: JSONObject.NULL)

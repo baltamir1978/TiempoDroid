@@ -18,7 +18,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import java.io.File
 
-class TiempoApp : Application() {
+open class TiempoApp : Application() {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     lateinit var settings: Settings; private set
     lateinit var locations: LocationStore; private set
@@ -47,6 +47,7 @@ class TiempoApp : Application() {
         netatmo = NetatmoRepo(this, Netatmo(this))
         scope.launch(Dispatchers.Default) { places }   // precarga
         es.altamirano.tiempo.widget.RefreshWorker.schedule(this)
+        scope.launch { es.altamirano.tiempo.widget.keepOldWidgetBackgrounds(this@TiempoApp) }
         scope.launch { es.altamirano.tiempo.widget.publishWidgetPreviews(this@TiempoApp) }
         locations.watch()
     }

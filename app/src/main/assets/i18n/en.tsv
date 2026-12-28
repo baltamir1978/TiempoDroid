@@ -372,3 +372,26 @@ Mapa de embalses	Reservoir map
 Ver ficha	Details
 Embalses: Boletín hidrológico de MITECO	Reservoirs: MITECO hydrological bulletin
 Mapa: © colaboradores de OpenStreetMap	Map: © OpenStreetMap contributors
+Sin lluvia en las próximas 24 h	No rain in the next 24 h
+Lluvia las próximas 24 h	Rain for the next 24 h
+Nieve las próximas 24 h	Snow for the next 24 h
+Lluvia hasta las {}	Rain until {}
+Nieve hasta las {}	Snow until {}
+Lluvia hasta mañana a las {}	Rain until {} tomorrow
+Nieve hasta mañana a las {}	Snow until {} tomorrow
+Lluvia a las {}	Rain at {}
+Nieve a las {}	Snow at {}
+Lluvia mañana a las {}	Rain tomorrow at {}
+Nieve mañana a las {}	Snow tomorrow at {}
+Lluvia a las {} ({} %)	Rain at {} ({}%)
+Nieve a las {} ({} %)	Snow at {} ({}%)
+Lluvia mañana a las {} ({} %)	Rain tomorrow at {} ({}%)
+Nieve mañana a las {} ({} %)	Snow tomorrow at {} ({}%)
+Helada de {}° a las {}	Frost, {}° at {}
+Helada de {}° mañana a las {}	Frost, {}° tomorrow at {}
+Rachas de {} km/h	Gusts of {} km/h
+Máx. {}°	High {}°
+mín. {}°	low {}°
+Fondo	Background
+Cielo	Sky
+Verde	Green

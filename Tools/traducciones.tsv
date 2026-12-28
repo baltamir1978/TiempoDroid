@@ -380,3 +380,26 @@ Mapa de embalses	Reservoir map	Mapa de encoros	Urtegien mapa	Mapa d'embassaments
 Ver ficha	Details	Ver ficha	Ikusi fitxa	Veure fitxa
 Embalses: Boletín hidrológico de MITECO	Reservoirs: MITECO hydrological bulletin	Encoros: Boletín hidrolóxico do MITECO	Urtegiak: MITECOren buletin hidrologikoa	Embassaments: Butlletí hidrològic del MITECO
 Mapa: © colaboradores de OpenStreetMap	Map: © OpenStreetMap contributors	Mapa: © colaboradores de OpenStreetMap	Mapa: © OpenStreetMap-en laguntzaileak	Mapa: © col·laboradors d'OpenStreetMap
+Sin lluvia en las próximas 24 h	No rain in the next 24 h	Sen choiva nas próximas 24 h	Euririk ez hurrengo 24 orduetan	Sense pluja en les pròximes 24 h
+Lluvia las próximas 24 h	Rain for the next 24 h	Choiva nas próximas 24 h	Euria hurrengo 24 orduetan	Pluja durant les pròximes 24 h
+Nieve las próximas 24 h	Snow for the next 24 h	Neve nas próximas 24 h	Elurra hurrengo 24 orduetan	Neu durant les pròximes 24 h
+Lluvia hasta las {}	Rain until {}	Choiva ata as {}	Euria {} arte	Pluja fins a les {}
+Nieve hasta las {}	Snow until {}	Neve ata as {}	Elurra {} arte	Neu fins a les {}
+Lluvia hasta mañana a las {}	Rain until {} tomorrow	Choiva ata mañá ás {}	Euria bihar {} arte	Pluja fins demà a les {}
+Nieve hasta mañana a las {}	Snow until {} tomorrow	Neve ata mañá ás {}	Elurra bihar {} arte	Neu fins demà a les {}
+Lluvia a las {}	Rain at {}	Choiva ás {}	Euria {}(e)tan	Pluja a les {}
+Nieve a las {}	Snow at {}	Neve ás {}	Elurra {}(e)tan	Neu a les {}
+Lluvia mañana a las {}	Rain tomorrow at {}	Choiva mañá ás {}	Euria bihar {}(e)tan	Pluja demà a les {}
+Nieve mañana a las {}	Snow tomorrow at {}	Neve mañá ás {}	Elurra bihar {}(e)tan	Neu demà a les {}
+Lluvia a las {} ({} %)	Rain at {} ({}%)	Choiva ás {} ({} %)	Euria {}(e)tan (% {})	Pluja a les {} ({} %)
+Nieve a las {} ({} %)	Snow at {} ({}%)	Neve ás {} ({} %)	Elurra {}(e)tan (% {})	Neu a les {} ({} %)
+Lluvia mañana a las {} ({} %)	Rain tomorrow at {} ({}%)	Choiva mañá ás {} ({} %)	Euria bihar {}(e)tan (% {})	Pluja demà a les {} ({} %)
+Nieve mañana a las {} ({} %)	Snow tomorrow at {} ({}%)	Neve mañá ás {} ({} %)	Elurra bihar {}(e)tan (% {})	Neu demà a les {} ({} %)
+Helada de {}° a las {}	Frost, {}° at {}	Xeada de {}° ás {}	Izotza, {}° {}(e)tan	Gelada de {}° a les {}
+Helada de {}° mañana a las {}	Frost, {}° tomorrow at {}	Xeada de {}° mañá ás {}	Izotza, {}° bihar {}(e)tan	Gelada de {}° demà a les {}
+Rachas de {} km/h	Gusts of {} km/h	Refachos de {} km/h	{} km/h-ko boladak	Ratxes de {} km/h
+Máx. {}°	High {}°	Máx. {}°	Max. {}°	Màx. {}°
+mín. {}°	low {}°	mín. {}°	min. {}°	mín. {}°
+Fondo	Background	Fondo	Atzeko planoa	Fons
+Cielo	Sky	Ceo	Zerua	Cel
+Verde	Green	Verde	Berdea	Verd

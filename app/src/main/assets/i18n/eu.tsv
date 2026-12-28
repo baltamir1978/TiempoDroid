@@ -375,3 +375,26 @@ Mapa de embalses	Urtegien mapa
 Ver ficha	Ikusi fitxa
 Embalses: Boletín hidrológico de MITECO	Urtegiak: MITECOren buletin hidrologikoa
 Mapa: © colaboradores de OpenStreetMap	Mapa: © OpenStreetMap-en laguntzaileak
+Sin lluvia en las próximas 24 h	Euririk ez hurrengo 24 orduetan
+Lluvia las próximas 24 h	Euria hurrengo 24 orduetan
+Nieve las próximas 24 h	Elurra hurrengo 24 orduetan
+Lluvia hasta las {}	Euria {} arte
+Nieve hasta las {}	Elurra {} arte
+Lluvia hasta mañana a las {}	Euria bihar {} arte
+Nieve hasta mañana a las {}	Elurra bihar {} arte
+Lluvia a las {}	Euria {}(e)tan
+Nieve a las {}	Elurra {}(e)tan
+Lluvia mañana a las {}	Euria bihar {}(e)tan
+Nieve mañana a las {}	Elurra bihar {}(e)tan
+Lluvia a las {} ({} %)	Euria {}(e)tan (% {})
+Nieve a las {} ({} %)	Elurra {}(e)tan (% {})
+Lluvia mañana a las {} ({} %)	Euria bihar {}(e)tan (% {})
+Nieve mañana a las {} ({} %)	Elurra bihar {}(e)tan (% {})
+Helada de {}° a las {}	Izotza, {}° {}(e)tan
+Helada de {}° mañana a las {}	Izotza, {}° bihar {}(e)tan
+Rachas de {} km/h	{} km/h-ko boladak
+Máx. {}°	Max. {}°
+mín. {}°	min. {}°
+Fondo	Atzeko planoa
+Cielo	Zerua
+Verde	Berdea
