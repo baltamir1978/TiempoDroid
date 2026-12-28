@@ -56,7 +56,14 @@ class SkyLookTest {
         assertTrue("Rachas de 55 km/h" in skySummary(hours(13) { h(9.0, "12", 0) }, d))
     }
 
+    /** En español, sea cual sea el idioma de la máquina (la de GitHub está en inglés). */
     @Test fun oneOClockIsSingular() {
+        val before = java.util.Locale.getDefault()
+        java.util.Locale.setDefault(java.util.Locale.forLanguageTag("es-ES"))
+        try { checkOneOClock() } finally { java.util.Locale.setDefault(before) }
+    }
+
+    private fun checkOneOClock() {
         assertEquals("Lluvia mañana a la 1:00 (50 %) · Rachas de 60 km/h", joinSummary(listOf("Lluvia mañana a las 1:00 (50 %)", "Rachas de 60 km/h")))
         assertEquals("Lluvia hasta la 1:00", joinSummary(listOf("Lluvia hasta las 1:00")))
         assertEquals("Lluvia a las 11:00", joinSummary(listOf("Lluvia a las 11:00")))

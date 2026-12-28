@@ -7,7 +7,7 @@ carpeta de proyectos; aquí va lo propio de esta.
 
 ## Estado (28-dic-2026)
 
-**0.5.0 (28-dic-2026; probada en el emulador con datos de AEMET, sin probar en el móvil; sin publicar): el cielo.** Lo pidió
+**0.5.0 (28-dic-2026; probada en el emulador con datos de AEMET, sin probar en el móvil; en Play, prueba interna, desde el mismo día): el cielo.** Lo pidió
 Bruno: llevar a la app la tarjeta del tiempo que le gustó del panel de Home Assistant (`~/homeassistant/paneles/www/tiempo-card.js`).
 - **`SkyCard`** (`ui/SkyCard.kt`) sustituye a la tarjeta verde, a la de 48 horas y a la gráfica: cielo de fondo según el tiempo
   y la noche (`skyGradient`), icono animado, resumen en una frase (`skySummary`: agua o nieve, helada, rachas ≥ 50 km/h) y la
