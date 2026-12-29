@@ -7,7 +7,7 @@ carpeta de proyectos; aquí va lo propio de esta.
 
 ## Estado (29-dic-2026)
 
-**0.6.0 (29-dic-2026; sin probar en el móvil, sólo en las pruebas que pintan pantallas): el paisaje del sitio.** Lo pidió Bruno:
+**0.6.0 (29-dic-2026; sin probar en el móvil, sólo en las pruebas que pintan pantallas; en Play, prueba interna, desde el mismo día): el paisaje del sitio.** Lo pidió Bruno:
 además del cielo, «el skyline o un fondo acorde con la ubicación», con el estilo del widget del tiempo de muestra de la app de
 Claude (una ilustración a color al pie del cielo). Empieza con sus tres sitios.
 - **`Skyline`** (`widget/Skyline.kt`) pinta el paisaje con `android.graphics.Canvas`, igual para la tarjeta y para el fondo del
