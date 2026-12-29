@@ -329,9 +329,11 @@ class WeatherWidget : GlanceAppWidget() {
         // El paisaje del sitio, sólo con el fondo «Cielo». Se pinta al tamaño de verdad del widget (el de
         // `LocalSize` es el de la plantilla y lo deformaría), a media resolución: es un fondo suave y
         // los mapas de bits de un widget tienen tope de memoria.
+        // El tamaño de verdad: en el móvil de Bruno el 4×2 mide 406 × 218 dp, bastante más alto que la plantilla.
+        val real = realSize(context, androidx.glance.appwidget.LocalAppWidgetOptions.current, size)
+        val roomy = medium && real.height >= 200.dp
         val place = s?.scenery?.takeIf { background == WidgetBackground.SKY }?.let { n -> es.altamirano.tiempo.core.Scenery.entries.firstOrNull { it.name == n } }
         val art = place?.let {
-            val real = realSize(context, androidx.glance.appwidget.LocalAppWidgetOptions.current, size)
             val k = context.resources.displayMetrics.density * 0.6f
             val h = real.height.value
             val (band, baseline) = when { large -> 86f / h to 124f / h; medium -> 0.56f to 1f; else -> 0.46f to 1f }
@@ -394,38 +396,41 @@ class WeatherWidget : GlanceAppWidget() {
                         } }
                     }
                 }; cornerIcon(110, 4, 8) }
+                // Con sitio (`roomy`), todo más grande, el resumen de las 24 h y una hora más: que no quede un hueco en medio.
                 medium -> Box(GlanceModifier.fillMaxSize()) { Column(GlanceModifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    Row(GlanceModifier.fillMaxWidth().padding(end = 84.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val t = if (roomy) 16 else 14
+                    Row(GlanceModifier.fillMaxWidth().padding(end = if (roomy) 100.dp else 84.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(GlanceModifier.defaultWeight()) {
-                            title(14, true)
+                            title(if (roomy) 17 else 14, true)
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                bigTemp(40)
+                                bigTemp(if (roomy) 52 else 40)
                                 Column(GlanceModifier.padding(start = 10.dp)) {
-                                    Text(s.skyText ?: "", maxLines = 1, style = TextStyle(color = ink, fontSize = 14.sp, fontWeight = FontWeight.Medium))
-                                    Text(maxMin, maxLines = 1, style = TextStyle(color = soft, fontSize = 14.sp))
+                                    Text(s.skyText ?: "", maxLines = 1, style = TextStyle(color = ink, fontSize = t.sp, fontWeight = FontWeight.Medium))
+                                    Text(maxMin, maxLines = 1, style = TextStyle(color = soft, fontSize = t.sp))
                                     Row(GlanceModifier, verticalAlignment = Alignment.CenterVertically) {
-                                        s.humidity?.let { glyph("drop", "$it%", 13) }
+                                        s.humidity?.let { glyph("drop", "$it%", t - 1) }
                                         if (s.humidity != null && s.windKmh != null) Spacer(GlanceModifier.width(8.dp))
-                                        s.windKmh?.let { glyph("wind", "$it km/h", 13) }
+                                        s.windKmh?.let { glyph("wind", "$it km/h", t - 1) }
                                     }
                                 }
                             }
                         }
                     }
+                    if (roomy && s.summary.isNotEmpty()) Text(joinSummary(s.summary), maxLines = 1, style = TextStyle(color = ink, fontSize = 14.sp, fontWeight = FontWeight.Medium))
                     Spacer(GlanceModifier.defaultWeight())
-                    val hs = s.hourly.take(5)
+                    val hs = s.hourly.take(if (roomy && real.width >= 390.dp) 6 else 5)
                     val anyRain = hs.any { (it.prob ?: 0) > 0 }
                     Row(GlanceModifier.fillMaxWidth()) {
                         hs.forEach { h ->
                             Column(GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("%02d".format(h.hour), style = TextStyle(color = soft, fontSize = 11.sp))
-                                icon(h.sky, 26)
-                                Text("${h.temp}°", style = TextStyle(color = ink, fontSize = 15.sp, fontWeight = FontWeight.Bold))
-                                if (anyRain) rainMark(h.prob, 11)
+                                Text("%02d".format(h.hour), style = TextStyle(color = soft, fontSize = if (roomy) 13.sp else 11.sp))
+                                icon(h.sky, if (roomy) (if (anyRain) 28 else 34) else 26)
+                                Text("${h.temp}°", style = TextStyle(color = ink, fontSize = if (roomy) 17.sp else 15.sp, fontWeight = FontWeight.Bold))
+                                if (anyRain) rainMark(h.prob, if (roomy) 12 else 11)
                             }
                         }
                     }
-                }; cornerIcon(92, 0, 6) }
+                }; cornerIcon(if (roomy) 108 else 92, 0, 6) }
                 else -> Box(GlanceModifier.fillMaxSize()) { Column(GlanceModifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp)) {
                     title(15, false)
                     bigTemp(52)

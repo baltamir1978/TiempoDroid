@@ -7,6 +7,14 @@ carpeta de proyectos; aquí va lo propio de esta.
 
 ## Estado (29-dic-2026)
 
+**0.6.1 (29-dic-2026; sin ver en el móvil): el widget ancho, al tamaño de verdad.** En el móvil de Bruno el 4×2 mide unos
+**406 × 218 dp** (medido en su captura), no los 360 × 170 de las pruebas, y quedaba un hueco vacío en medio. Lo pidió él: «que
+tengas en cuenta a futuro para todos los widget estas medidas y que replanteemos los datos para que se vean mejor y sin ese
+espacio en medio vacío». Cuando el widget ancho mide 200 dp de alto o más (`roomy`, con `realSize`): letra e iconos más
+grandes, el resumen de las 24 h en el hueco y seis horas en vez de cinco (si mide 390 dp de ancho o más). Más bajo, como antes.
+`WidgetRender` pinta `real-*` a 406 × 218, también Netatmo, Sol·Luna y Mareas, que **siguen sin replantear** (Netatmo y
+Sol·Luna dejan sitio vacío arriba y abajo). Los otros tamaños (2×2, 4×4) no están medidos.
+
 **0.6.0 (29-dic-2026; en Play, prueba interna, desde el mismo día; el widget ancho, visto en el móvil de Bruno con la ubicación del GPS en Ciudad Lineal: «funciona»; la tarjeta y los otros dos sitios, sin ver en el móvil): el paisaje del sitio.** Lo pidió Bruno:
 además del cielo, «el skyline o un fondo acorde con la ubicación», con el estilo del widget del tiempo de muestra de la app de
 Claude (una ilustración a color al pie del cielo). Empieza con sus tres sitios.
