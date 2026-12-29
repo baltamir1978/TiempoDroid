@@ -173,6 +173,9 @@ class NetatmoWidget : GlanceAppWidget() {
     @Composable
     internal fun Content(context: Context, s: NetatmoSnapshot?, tempBg: Boolean, scale: TempScale) {
         val size = LocalSize.current
+        // El 4×2 de verdad (406 × 218 dp en el móvil de Bruno) da para los seis sensores, no sólo dos.
+        val real = realSize(context, androidx.glance.appwidget.LocalAppWidgetOptions.current, size)
+        val roomy = size.height < 250.dp && size.width >= 250.dp && real.height >= 200.dp
         val t = s?.temperature
         val (top, bottom) = if (tempBg && t != null) TempPalette.gradient(t, scale) else GREEN_TOP to GREEN_BOTTOM
         val dark = tempBg && t != null && TempPalette.prefersDarkInk(t, scale)
@@ -249,6 +252,34 @@ class NetatmoWidget : GlanceAppWidget() {
                         s.humidityIn?.let { ring(it, 0.0, 100.0, cool, "${it.roundToInt()}%", "Humedad", 58) }
                         s.co2?.let { ring(it, 400.0, 2000.0, co2Tint(it), "${it.roundToInt()}", "CO₂ ppm", 58) }
                         s.noise?.let { ring(it, 30.0, 90.0, inkArgb, "${it.roundToInt()}", "Ruido dB", 58) }
+                    }
+                    Spacer(GlanceModifier.defaultWeight())
+                }
+                roomy -> Column(GlanceModifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp)) {
+                    header(17)
+                    Spacer(GlanceModifier.defaultWeight())
+                    Row(GlanceModifier.fillMaxWidth()) {
+                        Column(GlanceModifier.defaultWeight()) {
+                            label("EXTERIOR")
+                            Row(verticalAlignment = Alignment.CenterVertically) { big(s.temperature, 54); Spacer(GlanceModifier.width(8.dp)); range(46, 13) }
+                            Spacer(GlanceModifier.height(4.dp))
+                            Row {
+                                s.humidity?.let { ring(it, 0.0, 100.0, cool, "${it.roundToInt()}%", "Humedad", 50) }
+                                s.pressure?.let { ring(it, 980.0, 1040.0, good, "${it.roundToInt()}", "hPa", 50) }
+                                (s.rainToday ?: s.rain)?.let { ring(it, 0.0, 10.0, cool, String.format(Locale.getDefault(), "%.1f", it), "Lluvia mm", 50) }
+                            }
+                        }
+                        Box(GlanceModifier.width(1.dp).height(150.dp).background(ColorProvider(Color(inkArgb).copy(alpha = 0.22f)))) {}
+                        Column(GlanceModifier.defaultWeight().padding(start = 12.dp)) {
+                            label("INTERIOR")
+                            big(s.tempIn, 54)
+                            Spacer(GlanceModifier.height(4.dp))
+                            Row {
+                                s.humidityIn?.let { ring(it, 0.0, 100.0, cool, "${it.roundToInt()}%", "Humedad", 50) }
+                                s.co2?.let { ring(it, 400.0, 2000.0, co2Tint(it), "${it.roundToInt()}", "CO₂ ppm", 50) }
+                                s.noise?.let { ring(it, 30.0, 90.0, inkArgb, "${it.roundToInt()}", "Ruido dB", 50) }
+                            }
+                        }
                     }
                     Spacer(GlanceModifier.defaultWeight())
                 }
@@ -343,6 +374,8 @@ class SunMoonWidget : GlanceAppWidget() {
     internal fun Content(context: Context, place: String, rise: String, set: String, moonRise: String, moonSet: String, cycle: Double,
                          illumination: Double, label: String, next: es.altamirano.tiempo.core.MoonPhase?, nextWhen: String?, daylight: String? = null) {
         val wide = LocalSize.current.width >= 250.dp
+        // En el 4×2 de verdad (406 × 218 dp) todo crece para llenarlo.
+        val roomy = wide && realSize(context, androidx.glance.appwidget.LocalAppWidgetOptions.current, LocalSize.current).height >= 200.dp
         val white = ColorProvider(Color.White); val soft = ColorProvider(Color.White.copy(alpha = 0.8f))
         val ink = 0xFFFFFFFF.toInt()
         val light = androidx.glance.text.FontFamily("sans-serif-light")
@@ -367,28 +400,31 @@ class SunMoonWidget : GlanceAppWidget() {
                     Image(ImageProvider(WeatherIcons.moon(context, cycle, 56)), label, GlanceModifier.size(56.dp))
                 }
             } else Row(GlanceModifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                val body = if (roomy) 16 else 13
                 Column(GlanceModifier.defaultWeight()) {
-                    Text(place, maxLines = 1, style = TextStyle(color = white, fontSize = 15.sp, fontWeight = FontWeight.Medium))
-                    Spacer(GlanceModifier.height(4.dp))
-                    sunLine("rise", rise, 24)
-                    sunLine("set", set, 24)
-                    daylight?.let { Text("Día: $it", maxLines = 1, style = TextStyle(color = soft, fontSize = 13.sp)) }
-                    Text("Luna  ↑ $moonRise   ↓ $moonSet", maxLines = 1, style = TextStyle(color = soft, fontSize = 13.sp))
+                    Text(place, maxLines = 1, style = TextStyle(color = white, fontSize = if (roomy) 18.sp else 15.sp, fontWeight = FontWeight.Medium))
+                    Spacer(GlanceModifier.height(if (roomy) 8.dp else 4.dp))
+                    sunLine("rise", rise, if (roomy) 36 else 24)
+                    sunLine("set", set, if (roomy) 36 else 24)
+                    if (roomy) Spacer(GlanceModifier.height(8.dp))
+                    daylight?.let { Text("Día: $it", maxLines = 1, style = TextStyle(color = soft, fontSize = body.sp)) }
+                    Text("Luna  ↑ $moonRise   ↓ $moonSet", maxLines = 1, style = TextStyle(color = soft, fontSize = body.sp))
                 }
                 Box(GlanceModifier.width(1.dp).fillMaxHeight().background(ColorProvider(Color.White.copy(alpha = 0.25f)))) {}
                 Column(GlanceModifier.defaultWeight().padding(start = 14.dp)) {
+                    val moon = if (roomy) 70 else 56
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Image(ImageProvider(WeatherIcons.moon(context, cycle, 56)), null, GlanceModifier.size(56.dp))
-                        Text(label, GlanceModifier.padding(start = 8.dp), maxLines = 2, style = TextStyle(color = white, fontSize = 15.sp, fontWeight = FontWeight.Medium))
+                        Image(ImageProvider(WeatherIcons.moon(context, cycle, moon)), null, GlanceModifier.size(moon.dp))
+                        Text(label, GlanceModifier.padding(start = 8.dp), maxLines = 2, style = TextStyle(color = white, fontSize = if (roomy) 16.sp else 15.sp, fontWeight = FontWeight.Medium))
                     }
-                    Text(illum, maxLines = 1, style = TextStyle(color = soft, fontSize = 13.sp))
+                    Text(illum, maxLines = 1, style = TextStyle(color = soft, fontSize = body.sp))
                     if (next != null && nextWhen != null) {
-                        Spacer(GlanceModifier.height(8.dp))
+                        Spacer(GlanceModifier.height(if (roomy) 12.dp else 8.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Image(ImageProvider(WeatherIcons.moon(context, phaseFraction(next), 28)), null, GlanceModifier.size(28.dp))
+                            Image(ImageProvider(WeatherIcons.moon(context, phaseFraction(next), if (roomy) 40 else 28)), null, GlanceModifier.size(if (roomy) 40.dp else 28.dp))
                             Column(GlanceModifier.padding(start = 8.dp)) {
-                                Text(next.label, maxLines = 1, style = TextStyle(color = white, fontSize = 13.sp, fontWeight = FontWeight.Medium))
-                                Text(nextWhen, maxLines = 1, style = TextStyle(color = soft, fontSize = 12.sp))
+                                Text(next.label, maxLines = 1, style = TextStyle(color = white, fontSize = body.sp, fontWeight = FontWeight.Medium))
+                                Text(nextWhen, maxLines = 1, style = TextStyle(color = soft, fontSize = (body - 1).sp))
                             }
                         }
                     }
