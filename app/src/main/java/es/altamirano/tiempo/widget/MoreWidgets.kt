@@ -94,13 +94,14 @@ private fun fade(src: Bitmap, opacity: Float): Bitmap {
 
 /** El fondo del widget a pantalla completa, con las esquinas redondeadas y la opacidad elegida. */
 @Composable
-fun WidgetFrame(top: Int, bottom: Int, deepLink: String, content: @Composable () -> Unit) {
+fun WidgetFrame(top: Int, bottom: Int, deepLink: String, art: Bitmap? = null, content: @Composable () -> Unit) {
     val opacity = LocalWidgetOpacity.current
     // Opaco, el color liso de debajo tapa los bordes del mapa de bits; translúcido, se sumaría a él.
     val under = if (opacity >= 1f) Color(0xFF000000.toInt() or top) else Color.Transparent
     Box(GlanceModifier.fillMaxSize().appWidgetBackground().cornerRadius(20.dp).background(ColorProvider(under))
         .clickable(actionStartActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("tiempo://$deepLink")).setPackage("es.altamirano.tiempo")))) {
-        if (opacity > 0f) Image(ImageProvider(gradientBitmap(top, bottom, opacity)), null, GlanceModifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
+        // `art`: el fondo ya pintado entero (el cielo con el paisaje del sitio), del tamaño del widget.
+        if (opacity > 0f) Image(ImageProvider(art?.let { fade(it, opacity) } ?: gradientBitmap(top, bottom, opacity)), null, GlanceModifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
         content()
     }
 }

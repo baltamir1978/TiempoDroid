@@ -89,6 +89,14 @@ class WidgetRender {
             render("cielo-$n-noche", w, h) { WeatherWidget().Content(it, night, WidgetBackground.SKY, TempScale.DEFAULT) }
         for ((code, text) in listOf("11" to "Despejado", "15" to "Muy nuboso", "26" to "Cubierto con lluvia", "36" to "Cubierto con nieve", "62" to "Tormenta", "81" to "Niebla"))
             render("cielo-medium-$code", 360, 170) { WeatherWidget().Content(it, snap.copy(sky = code, skyText = text, alert = null), WidgetBackground.SKY, TempScale.DEFAULT) }
+        // El paisaje de cada sitio, en el widget ancho (el que usa Bruno) y en los demás tamaños.
+        for (place in listOf("MADRID", "LA_GRANJA", "POSADA")) {
+            val p = snap.copy(name = mapOf("MADRID" to "Madrid", "LA_GRANJA" to "La Granja", "POSADA" to "Posada de Llanes")[place]!!, scenery = place, alert = null)
+            for ((code, text) in listOf("12" to "Poco nuboso", "11n" to "Despejado", "26" to "Cubierto con lluvia", "81" to "Niebla"))
+                render("paisaje-$place-medium-$code", 360, 170) { WeatherWidget().Content(it, p.copy(sky = code, skyText = text, hourly = p.hourly.map { h -> h.copy(sky = if (code.endsWith("n")) "11n" else h.sky) }), WidgetBackground.SKY, TempScale.DEFAULT) }
+            for ((n, w, h) in listOf(Triple("small", 170, 170), Triple("large", 360, 360), Triple("alto", 360, 420)))
+                render("paisaje-$place-$n", w, h) { WeatherWidget().Content(it, p.copy(sky = "12", skyText = "Poco nuboso"), WidgetBackground.SKY, TempScale.DEFAULT) }
+        }
         render("tiempo-medium-50", 360, 170) {
             androidx.compose.runtime.CompositionLocalProvider(LocalWidgetOpacity provides 0.5f) { WeatherWidget().Content(it, snap, WidgetBackground.TEMP, TempScale.DEFAULT) }
         }

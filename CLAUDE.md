@@ -5,7 +5,28 @@ Compose**. En el móvil se llamará **Tiempo ES**, como en el iPhone. Lo común 
 (firma, `versionCode`, secretos, distribución, código compartido) está en el `CLAUDE.md` de la
 carpeta de proyectos; aquí va lo propio de esta.
 
-## Estado (28-dic-2026)
+## Estado (29-dic-2026)
+
+**0.6.0 (29-dic-2026; sin probar en el móvil, sólo en las pruebas que pintan pantallas): el paisaje del sitio.** Lo pidió Bruno:
+además del cielo, «el skyline o un fondo acorde con la ubicación», con el estilo del widget del tiempo de muestra de la app de
+Claude (una ilustración a color al pie del cielo). Empieza con sus tres sitios.
+- **`Skyline`** (`widget/Skyline.kt`) pinta el paisaje con `android.graphics.Canvas`, igual para la tarjeta y para el fondo del
+  widget, en unidades propias (suelo en y = 0, franja de 400 de ancho, relleno a los lados). `Pen.tone` da a cada color la luz
+  del momento: se apaga con lluvia, se pierde en la niebla y de noche enciende ventanas (siempre las mismas).
+- **Qué sitios**: `Scenery` y `sceneryOf` (`core/SkyLook.kt`), por distancia al centro (Madrid 12 km, La Granja 4, Posada 9), así
+  que vale también para la ubicación del GPS. **Las referencias las dio Bruno, no se inventan**: Madrid, los edificios de una
+  lámina de skyline (Pirulí, Cuatro Torres, KIO, Oso y Madroño, Cibeles, Colón, Telefónica, Edificio España, Torre de Madrid;
+  al redondo y al puente les puse nombre yo: Las Ventas y el de Segovia; Caleido la añadí yo); La Granja, el Palacio Real desde
+  los jardines (foto de Wikipedia), con más cielo que edificio; Posada, la playa de Toranda (foto de Wikimedia Commons).
+  Para añadir un sitio: pedirle la referencia, una entrada en `Scenery` y su función en `Skyline`.
+- **Tarjeta** (`SkyCard`): el paisaje a todo color al pie de la cabecera, que crece 78 dp para no tapar humedad, viento y ocaso.
+- **Widget**, sólo con el fondo «Cielo»: el fondo entero (cielo + paisaje) es un mapa de bits del tamaño de verdad del widget
+  (`realSize`, de `LocalAppWidgetOptions`; el de `LocalSize` es el de la plantilla y lo deformaría), a 0,6 de resolución por el
+  tope de memoria de los mapas de bits. La instantánea guarda `scenery`. **El de Bruno es el ancho (4×2)**: eligió las cinco
+  horas encima del paisaje (opción A de tres) y lo pidió «un poco menos difuminado»; por eso `soft` sólo baja lo muy claro
+  (tope de luminancia 178) y añade poca bruma. Los 4×4 y 4×5 lo llevan detrás de la cabecera, **sin afinar**.
+- Jarvis: no hay dato nuevo, así que no hay orden nueva. Pruebas: `sceneryIsForThePlaceAndItsSurroundings`; `WidgetRender` y
+  `ChartRender` pintan `paisaje-*`.
 
 **0.5.0 (28-dic-2026; probada en el emulador con datos de AEMET, sin probar en el móvil; en Play, prueba interna, desde el mismo día): el cielo.** Lo pidió
 Bruno: llevar a la app la tarjeta del tiempo que le gustó del panel de Home Assistant (`~/homeassistant/paneles/www/tiempo-card.js`).

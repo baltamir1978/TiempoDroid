@@ -21,6 +21,16 @@ fun sceneOf(code: String?): SkyScene = when (skyOf(code)) {
     Sky.THUNDER, Sky.THUNDER_RAIN -> SkyScene.STORM
 }
 
+/**
+ * Los sitios que tienen su paisaje dibujado al pie del cielo (0.6.0; lo pinta `Skyline`). Cada uno
+ * vale para lo que cae a `km` de su centro: los barrios de Madrid, Valsaín, Niembro o Llanes.
+ */
+enum class Scenery(val lat: Double, val lon: Double, val km: Double) {
+    MADRID(40.4168, -3.7038, 12.0), LA_GRANJA(40.9010, -4.0045, 4.0), POSADA(43.4300, -4.8000, 9.0)
+}
+
+fun sceneryOf(lat: Double, lon: Double): Scenery? = Scenery.entries.firstOrNull { Places.distanceKm(lat, lon, it.lat, it.lon) <= it.km }
+
 /** Arriba y abajo del degradado (RGB). La tinta es siempre blanca: los de día no pueden ser muy claros. */
 fun skyGradient(scene: SkyScene, night: Boolean): Pair<Int, Int> = if (night) when (scene) {
     SkyScene.CLEAR -> 0x0D1B3D to 0x2C4A80

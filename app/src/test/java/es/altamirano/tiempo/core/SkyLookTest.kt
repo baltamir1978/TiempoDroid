@@ -78,4 +78,15 @@ class SkyLookTest {
             assertTrue("$scene $night abajo", 1.05 / (lum(bottom) + .05) >= 2.3)
         }
     }
+
+    /** El paisaje es el del sitio y el de lo que le cae cerca; lo demás no tiene. */
+    @Test fun sceneryIsForThePlaceAndItsSurroundings() {
+        assertEquals(Scenery.MADRID, sceneryOf(40.4168, -3.7038))
+        assertEquals(Scenery.MADRID, sceneryOf(40.4722, -3.6827)) // Chamartín
+        assertEquals(Scenery.LA_GRANJA, sceneryOf(40.9000, -4.0167))
+        assertEquals(Scenery.POSADA, sceneryOf(43.4214, -4.7546)) // la que Bruno tiene guardada
+        assertEquals(Scenery.POSADA, sceneryOf(43.4406, -4.8339)) // Niembro, la playa de Toranda
+        assertEquals(null, sceneryOf(40.9429, -4.1088)) // Segovia
+        assertEquals(null, sceneryOf(43.3614, -5.8494)) // Oviedo
+    }
 }

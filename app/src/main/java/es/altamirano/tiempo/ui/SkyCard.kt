@@ -66,6 +66,7 @@ import es.altamirano.tiempo.core.nextSunEvent
 import es.altamirano.tiempo.core.nightCode
 import es.altamirano.tiempo.core.pickPeriod
 import es.altamirano.tiempo.core.sceneOf
+import es.altamirano.tiempo.core.sceneryOf
 import es.altamirano.tiempo.core.skyGradient
 import es.altamirano.tiempo.core.skyNow
 import es.altamirano.tiempo.core.skySummary
@@ -73,6 +74,7 @@ import es.altamirano.tiempo.core.tr
 import es.altamirano.tiempo.core.upcomingDays
 import es.altamirano.tiempo.data.CityWeather
 import es.altamirano.tiempo.data.SavedLocation
+import es.altamirano.tiempo.widget.Skyline
 import es.altamirano.tiempo.widget.WeatherIcons
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -83,6 +85,7 @@ import kotlin.math.roundToInt
 private val Curve = Color(0xFFF29A2E)
 internal val RainBlue = Color(0xFF3A8FD6)
 private val HOUR_W = 52.dp
+private val SCENERY_H = 126.dp
 
 private fun DrawScope.paintIcon(code: String?, phase: Double, t: Float, onSky: Boolean = false) = drawIntoCanvas { c ->
     c.save(); c.scale(size.width / 100f, size.height / 100f)
@@ -126,8 +129,15 @@ internal fun SkyCard(loc: SavedLocation, w: CityWeather, hours: List<HourEntry>,
     Column(Modifier.fillMaxWidth().shadow(8.dp, RoundedCornerShape(24.dp), spotColor = Color(0xFF000000 or bottom.toLong()).copy(alpha = 0.35f))
         .clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainer)) {
         Box(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF000000 or top.toLong()), Color(0xFF000000 or bottom.toLong()))))) {
+            // El paisaje del sitio, si lo tiene, al pie del cielo y con su luz.
+            val place = remember(loc.lat, loc.lon) { sceneryOf(loc.lat, loc.lon) }
+            val scene = sceneOf(sky?.value)
+            if (place != null) Canvas(Modifier.matchParentSize()) {
+                val band = SCENERY_H.toPx().coerceAtMost(size.height * 0.62f)
+                drawIntoCanvas { c -> c.save(); c.translate(0f, size.height - band); Skyline.paint(c.nativeCanvas, size.width, band, place, scene, night, bottom); c.restore() }
+            }
             Box(Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 10.dp)) { LiveSkyIcon(nightCode(sky?.value, night), 122.dp, phase) }
-            Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 16.dp)) {
+            Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = if (place != null) 94.dp else 16.dp)) {
                 Text(current?.let { "${it.roundToInt()}°" } ?: today?.temperatura?.maxima?.let { "${it.roundToInt()}°" } ?: "—",
                     fontSize = 68.sp, lineHeight = 72.sp, fontWeight = FontWeight.Light, color = Color.White, style = shade)
                 Text(sky?.descripcion?.takeIf { it.isNotBlank() } ?: "—", Modifier.padding(end = 110.dp), fontSize = 19.sp, fontWeight = FontWeight.SemiBold, color = Color.White, style = shade)

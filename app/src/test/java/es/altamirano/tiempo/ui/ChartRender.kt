@@ -72,12 +72,22 @@ abstract class ScreenRender {
 
 @Config(sdk = [34], application = android.app.Application::class, qualifiers = "w411dp-h891dp-xxhdpi")
 class ChartRender : ScreenRender() {
-    private fun card(name: String, code: String, text: String, later: String, base: Double, hour: Int) {
+    private fun card(name: String, code: String, text: String, later: String, base: Double, hour: Int, at: SavedLocation = loc) {
         assumeTrue(out.isNotEmpty())
         val now = LocalDate.now().atTime(hour, 10)
         val w = weather(code, text, later, base, now)
-        shoot(name) { Column(Modifier.width(411.dp).padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { SkyCard(loc, w, w.hourly.nextHours(now), now) } }
+        shoot(name) { Column(Modifier.width(411.dp).padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { SkyCard(at, w, w.hourly.nextHours(now), now) } }
     }
+
+    private val madrid = SavedLocation("28079", "Madrid", "Madrid", 40.4168, -3.7038)
+    private val granja = SavedLocation("40181", "La Granja", "Segovia", 40.9000, -4.0167)
+    private val posada = SavedLocation("33036", "Posada de Llanes", "Asturias", 43.4214, -4.7546)
+    @Test fun madridDay() = card("paisaje-app-madrid", "12", "Poco nuboso", "24", 14.0, 12, madrid)
+    @Test fun madridNight() = card("paisaje-app-madrid-noche", "11n", "Despejado", "12", 6.0, 23, madrid)
+    @Test fun granjaDay() = card("paisaje-app-granja", "11", "Despejado", "24", 9.0, 12, granja)
+    @Test fun granjaSnow() = card("paisaje-app-granja-nieve", "35", "Muy nuboso con nieve", "34", 0.0, 11, granja)
+    @Test fun posadaDay() = card("paisaje-app-posada", "13", "Intervalos nubosos", "24", 15.0, 13, posada)
+    @Test fun posadaRain() = card("paisaje-app-posada-lluvia", "25", "Muy nuboso con lluvia", "44", 12.0, 16, posada)
 
     @Test fun clearDay() = card("app-despejado", "11", "Despejado", "24", 14.0, 12)
     @Test fun clearNight() = card("app-noche", "11n", "Despejado", "81", 3.0, 22)

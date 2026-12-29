@@ -112,6 +112,8 @@ data class Snapshot(
     val humidity: Int? = null, val windKmh: Int? = null, val daily: List<DayPoint> = emptyList(),
     /** El resumen de las próximas 24 h, por trozos y en español (`skySummary`). */
     val summary: List<String> = emptyList(),
+    /** El paisaje del sitio, si lo tiene dibujado (`Scenery`). */
+    val scenery: String? = null,
 )
 
 private val json = Json { ignoreUnknownKeys = true }
@@ -140,7 +142,7 @@ class WidgetSnapshots(private val context: Context) {
                 DayPoint(d.fecha?.take(10) ?: "", d.temperatura?.minima?.roundToInt(), d.temperatura?.maxima?.roundToInt(),
                     es.altamirano.tiempo.core.pickPeriod(d.estadoCielo)?.value,
                     (es.altamirano.tiempo.core.pickPeriod(d.probPrecipitacion)?.value ?: es.altamirano.tiempo.core.maxOfDay(d.probPrecipitacion)?.value)?.toIntOrNull())
-            }, summary = skySummary(hours, today))
+            }, summary = skySummary(hours, today), scenery = es.altamirano.tiempo.core.sceneryOf(loc.lat, loc.lon)?.name)
         prefs.edit().putString(LocationStore.keyOf(loc), json.encodeToString(Snapshot.serializer(), s)).apply()
         requestUpdate()
     }
@@ -260,7 +262,7 @@ class WeatherWidget : GlanceAppWidget() {
             humidity = 45, windKmh = 12, at = System.currentTimeMillis(),
             daily = listOf(14 to 26, 15 to 27, 13 to 22, 11 to 19, 12 to 23).mapIndexed { i, (lo, hi) ->
                 DayPoint(today.plusDays(i.toLong()).toString(), lo, hi, if (i == 2) "25" else "12", if (i == 2) 70 else 5) },
-            summary = listOf("Sin lluvia en las próximas 24 h"))
+            summary = listOf("Sin lluvia en las próximas 24 h"), scenery = "MADRID")
         provideContent { Content(context, sample, WidgetBackground.SKY, scale) }
     }
 
@@ -324,7 +326,19 @@ class WeatherWidget : GlanceAppWidget() {
         // La lluvia de ahora: la de la hora más próxima, para la cabecera.
         val rainNow = s?.hourly?.firstOrNull()?.prob
 
-        WidgetFrame(top, bottom, "aemet") {
+        // El paisaje del sitio, sólo con el fondo «Cielo». Se pinta al tamaño de verdad del widget (el de
+        // `LocalSize` es el de la plantilla y lo deformaría), a media resolución: es un fondo suave y
+        // los mapas de bits de un widget tienen tope de memoria.
+        val place = s?.scenery?.takeIf { background == WidgetBackground.SKY }?.let { n -> es.altamirano.tiempo.core.Scenery.entries.firstOrNull { it.name == n } }
+        val art = place?.let {
+            val real = realSize(context, androidx.glance.appwidget.LocalAppWidgetOptions.current, size)
+            val k = context.resources.displayMetrics.density * 0.6f
+            val h = real.height.value
+            val (band, baseline) = when { large -> 86f / h to 124f / h; medium -> 0.56f to 1f; else -> 0.46f to 1f }
+            Skyline.background((real.width.value * k).roundToInt(), (h * k).roundToInt(), top, bottom, it, sceneOf(s.sky), s.sky?.endsWith("n") == true, band, baseline)
+        }
+
+        WidgetFrame(top, bottom, "aemet", art) {
             if (s == null) { Text("Abre la app para cargar el tiempo", GlanceModifier.padding(12.dp), style = TextStyle(color = ink, fontSize = 14.sp)); return@WidgetFrame }
             when {
                 large -> Box(GlanceModifier.fillMaxSize()) { Column(GlanceModifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
@@ -430,6 +444,14 @@ class WeatherWidget : GlanceAppWidget() {
             }
         }
     }
+}
+
+/** El tamaño de verdad del widget en la pantalla (en vertical: el ancho mínimo y el alto máximo), o el de la plantilla si el launcher no lo dice. */
+internal fun realSize(context: Context, options: Bundle, fallback: DpSize): DpSize {
+    val land = context.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    val w = options.getInt(if (land) AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
+    val h = options.getInt(if (land) AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
+    return if (w > 0 && h > 0) DpSize(w.dp, h.dp) else fallback
 }
 
 class WeatherWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = WeatherWidget() }
