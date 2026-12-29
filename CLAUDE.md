@@ -7,6 +7,17 @@ carpeta de proyectos; aquí va lo propio de esta.
 
 ## Estado (29-dic-2026)
 
+**0.6.4 (29-dic-2026; sin ver en el móvil): el paisaje en Netatmo y Sol·Luna, y la playa con su marea.** Tres peticiones de Bruno.
+- **Netatmo, «pon el fondo de La Granja»**: el verde pasa a ser el cielo con el palacio (la estación está allí; va fijo, la
+  instantánea de Netatmo no guarda coordenadas). Con el fondo de temperatura elegido, sigue el de temperatura.
+- **Sol·Luna, «de cada ubicación igual»**: el paisaje del sitio del widget (`sceneryOf`); sin paisaje, el verde de siempre.
+- En los dos, el cielo sale de la última previsión guardada de ese sitio (`sceneSky`: el código de la instantánea del widget de
+  Tiempo, o despejado si no hay) y la noche se calcula al pintar. `sceneryArt` hace el fondo.
+- **La playa de Toranda con la marea** («¿sería ya excesivo?»: no): `tideFraction` (0 bajamar, 1 pleamar, sobre las mareas de
+  ayer a mañana del puerto más cercano, `portsByDistance`) mueve la orilla en `Skyline.posada`. `Scenery.coast` marca los
+  paisajes de costa. La instantánea guarda esas mareas (`Snapshot.tides`; se piden aparte al guardar y se conservan entre
+  guardados) y la fracción se calcula al pintar; la tarjeta las pide con `produceState`. Sin mareas, media marea.
+
 **0.6.3 (29-dic-2026; sin ver en el móvil): el resto de widgets, al tamaño de verdad.** Bruno: «dale una vuelta al resto de
 widgets ya que estamos». **Mareas ancho**: la altura a 50 sp y, a la derecha, las mareas de hoy con la próxima en negrita (en
 vez del «Luego»). **Los pequeños (2×2)**, cuando miden 200 dp de alto o más: Tiempo añade las tres próximas horas; Netatmo, dos

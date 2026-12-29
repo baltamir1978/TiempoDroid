@@ -25,8 +25,19 @@ fun sceneOf(code: String?): SkyScene = when (skyOf(code)) {
  * Los sitios que tienen su paisaje dibujado al pie del cielo (0.6.0; lo pinta `Skyline`). Cada uno
  * vale para lo que cae a `km` de su centro: los barrios de Madrid, Valsaín, Niembro o Llanes.
  */
-enum class Scenery(val lat: Double, val lon: Double, val km: Double) {
-    MADRID(40.4168, -3.7038, 12.0), LA_GRANJA(40.9010, -4.0045, 4.0), POSADA(43.4300, -4.8000, 9.0)
+enum class Scenery(val lat: Double, val lon: Double, val km: Double, val coast: Boolean = false) {
+    MADRID(40.4168, -3.7038, 12.0), LA_GRANJA(40.9010, -4.0045, 4.0), POSADA(43.4300, -4.8000, 9.0, coast = true)
+}
+
+/**
+ * Por dónde va la marea, de 0 (la bajamar más baja de las que hay) a 1 (la pleamar más alta): con
+ * ella el paisaje de la costa enseña más arena o más agua. Sin dos mareas que rodeen el momento, nada.
+ */
+fun tideFraction(tides: List<Tide>, at: Instant): Float? {
+    val t = tides.sortedBy { it.at }
+    if (t.size < 2 || at.isBefore(t.first().at) || at.isAfter(t.last().at)) return null
+    val lo = t.minOf { it.height }; val hi = t.maxOf { it.height }
+    return ((TideCurve(t).height(at) - lo) / maxOf(0.01, hi - lo)).toFloat().coerceIn(0f, 1f)
 }
 
 fun sceneryOf(lat: Double, lon: Double): Scenery? = Scenery.entries.firstOrNull { Places.distanceKm(lat, lon, it.lat, it.lon) <= it.km }

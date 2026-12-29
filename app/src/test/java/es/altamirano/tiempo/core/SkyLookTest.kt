@@ -79,6 +79,17 @@ class SkyLookTest {
         }
     }
 
+    /** La marea va de 0 en la bajamar a 1 en la pleamar, y fuera de las mareas que hay no se sabe. */
+    @Test fun tideGoesFromLowToHigh() {
+        val t0 = java.time.Instant.parse("2026-12-29T06:00:00Z")
+        val tides = listOf(Tide(t0, 0.8, false), Tide(t0.plusSeconds(22320), 4.0, true), Tide(t0.plusSeconds(44640), 1.0, false))
+        assertEquals(0f, tideFraction(tides, t0)!!, 0.001f)
+        assertEquals(1f, tideFraction(tides, t0.plusSeconds(22320))!!, 0.001f)
+        assertEquals(0.5f, tideFraction(tides, t0.plusSeconds(11160))!!, 0.01f)
+        assertEquals(null, tideFraction(tides, t0.minusSeconds(60)))
+        assertEquals(null, tideFraction(tides.take(1), t0))
+    }
+
     /** El paisaje es el del sitio y el de lo que le cae cerca; lo demás no tiene. */
     @Test fun sceneryIsForThePlaceAndItsSurroundings() {
         assertEquals(Scenery.MADRID, sceneryOf(40.4168, -3.7038))

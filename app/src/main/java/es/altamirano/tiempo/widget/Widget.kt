@@ -104,6 +104,9 @@ import kotlin.math.roundToInt
 /** Un día de las filas del widget grande (`AemetDayPoint`). */
 @Serializable data class DayPoint(val date: String, val min: Int? = null, val max: Int? = null, val sky: String? = null, val prob: Int? = null)
 
+/** Una pleamar o bajamar guardada con la instantánea (segundos desde 1970), para el paisaje de la costa. */
+@Serializable data class TidePoint(val at: Long, val h: Double, val high: Boolean)
+
 /** Lo que enseña el widget de una ubicación (como `AemetSnapshot` en el App Group de iOS). */
 @Serializable
 data class Snapshot(
@@ -114,7 +117,12 @@ data class Snapshot(
     val summary: List<String> = emptyList(),
     /** El paisaje del sitio, si lo tiene dibujado (`Scenery`). */
     val scenery: String? = null,
-)
+    /** Las mareas de estos días en el puerto más cercano, si el paisaje es de costa. */
+    val tides: List<TidePoint> = emptyList(),
+) {
+    /** Por dónde va la marea ahora (0–1), para el paisaje. */
+    fun tideNow(): Float? = es.altamirano.tiempo.core.tideFraction(tides.map { es.altamirano.tiempo.core.Tide(java.time.Instant.ofEpochSecond(it.at), it.h, it.high) }, java.time.Instant.now())
+}
 
 private val json = Json { ignoreUnknownKeys = true }
 
@@ -142,9 +150,22 @@ class WidgetSnapshots(private val context: Context) {
                 DayPoint(d.fecha?.take(10) ?: "", d.temperatura?.minima?.roundToInt(), d.temperatura?.maxima?.roundToInt(),
                     es.altamirano.tiempo.core.pickPeriod(d.estadoCielo)?.value,
                     (es.altamirano.tiempo.core.pickPeriod(d.probPrecipitacion)?.value ?: es.altamirano.tiempo.core.maxOfDay(d.probPrecipitacion)?.value)?.toIntOrNull())
-            }, summary = skySummary(hours, today), scenery = es.altamirano.tiempo.core.sceneryOf(loc.lat, loc.lon)?.name)
+            }, summary = skySummary(hours, today), scenery = es.altamirano.tiempo.core.sceneryOf(loc.lat, loc.lon)?.name,
+            // Las mareas ya guardadas siguen valiendo mientras llegan las nuevas.
+            tides = get(LocationStore.keyOf(loc))?.tides.orEmpty())
         prefs.edit().putString(LocationStore.keyOf(loc), json.encodeToString(Snapshot.serializer(), s)).apply()
         requestUpdate()
+        // En la costa, las mareas del puerto más cercano (ayer, hoy y mañana): con ellas la playa sube y baja.
+        if (es.altamirano.tiempo.core.sceneryOf(loc.lat, loc.lon)?.coast == true) context.app.scope.launch {
+            val port = es.altamirano.tiempo.core.portsByDistance(loc.lat, loc.lon).firstOrNull()?.first ?: return@launch
+            val tides = runCatching { context.app.tides.days(port, java.time.LocalDate.now(context.app.tides.zone(port)).minusDays(1), 3) }.getOrNull()
+                ?.flatMap { it.second }?.map { TidePoint(it.at.epochSecond, it.height, it.high) } ?: return@launch
+            val last = get(LocationStore.keyOf(loc)) ?: return@launch
+            if (tides.isNotEmpty() && tides != last.tides) {
+                prefs.edit().putString(LocationStore.keyOf(loc), json.encodeToString(Snapshot.serializer(), last.copy(tides = tides))).apply()
+                requestUpdate()
+            }
+        }
     }
 
     /**
@@ -337,7 +358,7 @@ class WeatherWidget : GlanceAppWidget() {
             val k = context.resources.displayMetrics.density * 0.6f
             val h = real.height.value
             val (band, baseline) = when { large -> 86f / h to 124f / h; medium -> 0.56f to 1f; else -> 0.46f to 1f }
-            Skyline.background((real.width.value * k).roundToInt(), (h * k).roundToInt(), top, bottom, it, sceneOf(s.sky), s.sky?.endsWith("n") == true, band, baseline)
+            Skyline.background((real.width.value * k).roundToInt(), (h * k).roundToInt(), top, bottom, it, sceneOf(s.sky), s.sky?.endsWith("n") == true, band, baseline, s.tideNow())
         }
 
         WidgetFrame(top, bottom, "aemet", art) {

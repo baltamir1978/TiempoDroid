@@ -132,9 +132,17 @@ internal fun SkyCard(loc: SavedLocation, w: CityWeather, hours: List<HourEntry>,
             // El paisaje del sitio, si lo tiene, al pie del cielo y con su luz.
             val place = remember(loc.lat, loc.lon) { sceneryOf(loc.lat, loc.lon) }
             val scene = sceneOf(sky?.value)
+            // En la costa, la marea de ahora en el puerto más cercano mueve la orilla.
+            val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as? es.altamirano.tiempo.TiempoApp
+            val tide by androidx.compose.runtime.produceState<Float?>(null, place, loc.lat, loc.lon) {
+                if (place?.coast == true && app != null) value = runCatching {
+                    val port = es.altamirano.tiempo.core.portsByDistance(loc.lat, loc.lon).first().first
+                    es.altamirano.tiempo.core.tideFraction(app.tides.days(port, java.time.LocalDate.now(app.tides.zone(port)).minusDays(1), 3).flatMap { it.second }, java.time.Instant.now())
+                }.getOrNull()
+            }
             if (place != null) Canvas(Modifier.matchParentSize()) {
                 val band = SCENERY_H.toPx().coerceAtMost(size.height * 0.62f)
-                drawIntoCanvas { c -> c.save(); c.translate(0f, size.height - band); Skyline.paint(c.nativeCanvas, size.width, band, place, scene, night, bottom); c.restore() }
+                drawIntoCanvas { c -> c.save(); c.translate(0f, size.height - band); Skyline.paint(c.nativeCanvas, size.width, band, place, scene, night, bottom, tide = tide); c.restore() }
             }
             Box(Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 10.dp)) { LiveSkyIcon(nightCode(sky?.value, night), 122.dp, phase) }
             Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = if (place != null) 94.dp else 16.dp)) {

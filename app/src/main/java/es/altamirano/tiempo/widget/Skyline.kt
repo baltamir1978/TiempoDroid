@@ -28,7 +28,7 @@ object Skyline {
      * Pinta el paisaje apoyado en el borde de abajo de un hueco de `w` × `h` píxeles. `skyBottom`,
      * el color de abajo del cielo (RGB): hacia él se va lo lejano.
      */
-    fun paint(c: Canvas, w: Float, h: Float, place: Scenery, scene: SkyScene, night: Boolean, skyBottom: Int, soft: Boolean = false) {
+    fun paint(c: Canvas, w: Float, h: Float, place: Scenery, scene: SkyScene, night: Boolean, skyBottom: Int, soft: Boolean = false, tide: Float? = null) {
         val g = ground(place)
         val s = h / (rise(place) + g)
         c.save()
@@ -38,20 +38,20 @@ object Skyline {
         c.translate(w / 2f - cx * s, h - g * s)
         c.scale(s, s)
         val pen = Pen(c, scene, night, skyBottom, cx - w / s / 2f - 4f, cx + w / s / 2f + 4f, g, soft)
-        when (place) { Scenery.MADRID -> madrid(pen); Scenery.LA_GRANJA -> laGranja(pen); Scenery.POSADA -> posada(pen) }
+        when (place) { Scenery.MADRID -> madrid(pen); Scenery.LA_GRANJA -> laGranja(pen); Scenery.POSADA -> posada(pen, tide) }
         c.restore()
     }
 
     private fun focus(place: Scenery) = when (place) { Scenery.MADRID -> 126f; Scenery.LA_GRANJA -> 200f; Scenery.POSADA -> 292f }
 
     /** El fondo entero de un widget: el degradado del cielo y el paisaje con su línea de suelo a `baseline` (0–1 del alto). */
-    fun background(wPx: Int, hPx: Int, top: Int, bottom: Int, place: Scenery, scene: SkyScene, night: Boolean, band: Float, baseline: Float = 1f): Bitmap {
+    fun background(wPx: Int, hPx: Int, top: Int, bottom: Int, place: Scenery, scene: SkyScene, night: Boolean, band: Float, baseline: Float = 1f, tide: Float? = null): Bitmap {
         val b = Bitmap.createBitmap(wPx.coerceAtLeast(8), hPx.coerceAtLeast(8), Bitmap.Config.ARGB_8888)
         val c = Canvas(b)
         val w = b.width.toFloat(); val h = b.height.toFloat()
         c.drawRect(0f, 0f, w, h, Paint().apply { shader = LinearGradient(0f, 0f, 0f, h, 0xFF000000.toInt() or top, 0xFF000000.toInt() or bottom, Shader.TileMode.CLAMP) })
         val y = h * baseline
-        c.save(); c.translate(0f, y - h * band); paint(c, w, h * band, place, scene, night, bottom, soft = true); c.restore()
+        c.save(); c.translate(0f, y - h * band); paint(c, w, h * band, place, scene, night, bottom, soft = true, tide = tide); c.restore()
         if (baseline < 1f) {
             // Bajo el paisaje, un suelo en sombra donde van las horas y los días.
             val under = mix(bottom, 0x0A1420, if (night) 0.45f else 0.32f)
@@ -314,9 +314,10 @@ object Skyline {
     /**
      * La playa de Toranda (Niembro), la de Posada, vista desde los prados: el mar hasta el
      * horizonte con sus islotes, la punta de roca y arbolado a la derecha, el cabo al fondo, la
-     * media luna de arena y los prados con la casa delante.
+     * media luna de arena y los prados con la casa delante. `tide` (0 bajamar, 1 pleamar) mueve la
+     * orilla: en bajamar queda mucha arena; en pleamar el agua llega casi a los prados.
      */
-    private fun posada(k: Pen) {
+    private fun posada(k: Pen, tide: Float? = null) {
         val wide = k.right - k.left
         // El mar, más claro hacia el horizonte.
         k.box(k.left, wide, 52f, 0x8CC3D6, 0.3f)
@@ -341,9 +342,13 @@ object Skyline {
         while (tx < k.right + 8f) { k.oval(tx, 44f + (tx - 304f) * 0.22f + (n * 5).mod(4), 8f, 7f, if (n % 2 == 0) 0x2F6A44 else 0x4A8A4C); k.oval(tx + 5f, 30f + (n * 7).mod(6), 9f, 7f, if (n % 2 == 0) 0x4A8A4C else 0x3E7A48); tx += 11f; n++ }
         k.line(254f, 7f, 300f, 7f, 0.9f, 0xF2F8FA)
         // La arena, con la orilla mojada y la espuma.
-        k.poly(0xD9C49A, 0f, 36f, 2f, 90f, 7f, 170f, 9.5f, 250f, 8f, 300f, 4f, k.right, 2f, k.right, -8f, 36f, -8f)
+        // La arena llega hasta donde la deja la bajamar; el agua la tapa encima hasta la orilla de ahora.
+        val d = (0.5f - (tide ?: 0.5f)) * 14f
+        k.poly(0xD9C49A, 0f, 36f, 5f, 90f, 14f, 170f, 17.5f, 250f, 14f, 300f, 6f, k.right, 2f, k.right, -8f, 36f, -8f)
         k.poly(0xEBDDB8, 0f, 60f, 1f, 110f, 4.5f, 180f, 6f, 250f, 4.5f, 300f, 1f, k.right, -1f, k.right, -8f, 60f, -8f)
-        val foam = Path().apply { moveTo(40f, -3f); cubicTo(110f, -11f, 220f, -12f, 300f, -5f) }
+        k.poly(0xC9B88E, 0f, 36f, 5f, 90f, 14f, 170f, 17.5f, 250f, 14f, 300f, 6f, 300f, 4f + d, 250f, 8f + d, 170f, 9.5f + d, 90f, 7f + d, 36f, 2f + d)
+        k.poly(0x4697B6, 0.06f, 30f, 6f, 90f, 15f, 170f, 18.5f, 250f, 15f, 304f, 7f, 304f, minOf(6.5f, 4f + d), 250f, 8f + d + 3f, 170f, 9.5f + d + 3f, 90f, 7f + d + 3f, 30f, 2f + d + 2f)
+        val foam = Path().apply { moveTo(32f, -(2f + d + 2f)); cubicTo(110f, -(11f + d + 3f), 220f, -(12f + d + 3f), 304f, -minOf(6.5f, 4f + d)) }
         k.p.shader = null; k.p.style = Paint.Style.STROKE; k.p.strokeWidth = 1.1f; k.p.color = k.tone(0xF6FBFC); k.c.drawPath(foam, k.p); k.p.style = Paint.Style.FILL
         // Los prados: el de la izquierda sube y tapa la orilla.
         k.floor(0x6FB055)

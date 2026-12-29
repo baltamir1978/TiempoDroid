@@ -106,6 +106,25 @@ fun WidgetFrame(top: Int, bottom: Int, deepLink: String, art: Bitmap? = null, co
     }
 }
 
+/**
+ * El cielo de un sitio con paisaje para los widgets que no son el de Tiempo (Netatmo, Sol·Luna): el
+ * de la última previsión guardada de `saved` si la hay, o despejado; la noche, siempre la de ahora.
+ */
+internal fun sceneSky(app: es.altamirano.tiempo.TiempoApp, place: es.altamirano.tiempo.core.Scenery, saved: es.altamirano.tiempo.data.SavedLocation?): String {
+    val zone = saved?.zone ?: ZoneId.of("Europe/Madrid")
+    val night = es.altamirano.tiempo.core.isNight(java.time.LocalDateTime.now(zone), saved?.lat ?: place.lat, saved?.lon ?: place.lon, zone)
+    val code = saved?.let { app.snapshots.get(es.altamirano.tiempo.data.LocationStore.keyOf(it))?.sky } ?: "11"
+    return es.altamirano.tiempo.core.nightCode(code, night)!!
+}
+
+/** El fondo de un widget con el paisaje de un sitio: arriba y abajo del cielo, y el mapa de bits entero. */
+internal fun sceneryArt(context: Context, real: androidx.compose.ui.unit.DpSize, place: es.altamirano.tiempo.core.Scenery, sky: String, band: Float, tide: Float? = null): Triple<Int, Int, Bitmap> {
+    val night = sky.endsWith("n"); val scene = es.altamirano.tiempo.core.sceneOf(sky)
+    val (top, bottom) = es.altamirano.tiempo.core.skyGradient(scene, night)
+    val k = density(context) * 0.6f
+    return Triple(top, bottom, Skyline.background((real.width.value * k).roundToInt(), (real.height.value * k).roundToInt(), top, bottom, place, scene, night, band, tide = tide))
+}
+
 /** La opacidad guardada de un widget, releída cuando cambia su sello. */
 @Composable
 internal fun opacity(app: es.altamirano.tiempo.TiempoApp, widgetId: Int, stamp: Long): Float =
@@ -156,7 +175,12 @@ class NetatmoWidget : GlanceAppWidget() {
             val (snap, tempBg, scale) = androidx.compose.runtime.remember(stamp) {
                 Triple(app.netatmo.snapshot(), app.settings.widgetTempBackground(widgetId, default = false), app.settings.tempScale.value)
             }
-            androidx.compose.runtime.CompositionLocalProvider(LocalWidgetOpacity provides opacity(app, widgetId, stamp)) { Content(context, snap, tempBg, scale) }
+            // El fondo: La Granja, donde está la estación, con el cielo de su última previsión.
+            val sky = androidx.compose.runtime.remember(stamp) {
+                val place = es.altamirano.tiempo.core.Scenery.LA_GRANJA
+                sceneSky(app, place, app.locations.all().firstOrNull { es.altamirano.tiempo.core.sceneryOf(it.lat, it.lon) == place })
+            }
+            androidx.compose.runtime.CompositionLocalProvider(LocalWidgetOpacity provides opacity(app, widgetId, stamp)) { Content(context, snap, tempBg, scale, sky) }
         }
     }
 
@@ -167,17 +191,20 @@ class NetatmoWidget : GlanceAppWidget() {
             tempMinOut = 9.8, tempMaxOut = 21.3, rain = 0.0, rainToday = 1.2,
             tempIn = 21.6, humidityIn = 48.0, co2 = 620.0, noise = 38.0, measuredAt = now / 1000)
         val scale = context.app.settings.tempScale.value
-        provideContent { Content(context, sample, false, scale) }
+        provideContent { Content(context, sample, false, scale, "12") }
     }
 
     @Composable
-    internal fun Content(context: Context, s: NetatmoSnapshot?, tempBg: Boolean, scale: TempScale) {
+    internal fun Content(context: Context, s: NetatmoSnapshot?, tempBg: Boolean, scale: TempScale, sky: String? = null) {
         val size = LocalSize.current
         // El 4×2 de verdad (406 × 218 dp en el móvil de Bruno) da para los seis sensores, no sólo dos.
         val real = realSize(context, androidx.glance.appwidget.LocalAppWidgetOptions.current, size)
         val roomy = size.height < 250.dp && size.width >= 250.dp && real.height >= 200.dp
         val t = s?.temperature
-        val (top, bottom) = if (tempBg && t != null) TempPalette.gradient(t, scale) else GREEN_TOP to GREEN_BOTTOM
+        val scenic = sky?.takeIf { !tempBg }?.let {
+            sceneryArt(context, realSize(context, androidx.glance.appwidget.LocalAppWidgetOptions.current, size), es.altamirano.tiempo.core.Scenery.LA_GRANJA, it, if (size.height >= 250.dp) 0.34f else 0.5f)
+        }
+        val (top, bottom) = if (tempBg && t != null) TempPalette.gradient(t, scale) else scenic?.let { it.first to it.second } ?: (GREEN_TOP to GREEN_BOTTOM)
         val dark = tempBg && t != null && TempPalette.prefersDarkInk(t, scale)
         val inkArgb = if (dark) 0xFF0B2236.toInt() else 0xFFFFFFFF.toInt()
         val ink = ColorProvider(Color(inkArgb))
@@ -217,7 +244,7 @@ class NetatmoWidget : GlanceAppWidget() {
         @Composable fun label(text: String) = Text(text, style = TextStyle(color = soft, fontSize = 11.sp, fontWeight = FontWeight.Bold))
         fun co2Tint(c: Double) = if (c > 1600) red else if (c > 1000) amber else good
 
-        WidgetFrame(top, bottom, "netatmo") {
+        WidgetFrame(top, bottom, "netatmo", scenic?.third) {
             if (s == null) {
                 Column(GlanceModifier.fillMaxSize().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalAlignment = Alignment.CenterVertically) {
                     Text("Abre la app para actualizar", style = TextStyle(color = soft, fontSize = 13.sp))
@@ -347,7 +374,9 @@ class SunMoonWidget : GlanceAppWidget() {
             val stamp = widgetStamp()
             val p = androidx.compose.runtime.remember(stamp) {
                 val loc = app.settings.widgetCity(widgetId)?.let { app.locations.byKey(it) } ?: app.locations.all().first()
-                data(loc.name, loc.lat, loc.lon, loc.zone)
+                val place = es.altamirano.tiempo.core.sceneryOf(loc.lat, loc.lon)
+                data(loc.name, loc.lat, loc.lon, loc.zone, place, place?.let { sceneSky(app, it, loc) },
+                    app.snapshots.get(es.altamirano.tiempo.data.LocationStore.keyOf(loc))?.tideNow())
             }
             androidx.compose.runtime.CompositionLocalProvider(LocalWidgetOpacity provides opacity(app, widgetId, stamp)) { Content(context, p) }
         }
@@ -355,15 +384,15 @@ class SunMoonWidget : GlanceAppWidget() {
 
     /** En el selector de widgets, el sol y la luna de hoy en Madrid (se calcula aquí, sin red). */
     override suspend fun providePreview(context: Context, widgetCategory: Int) {
-        val p = data("Madrid", 40.4168, -3.7038, ZoneId.of("Europe/Madrid"))
+        val p = data("Madrid", 40.4168, -3.7038, ZoneId.of("Europe/Madrid"), es.altamirano.tiempo.core.Scenery.MADRID, "11")
         provideContent { Content(context, p) }
     }
 
     @Composable
     private fun Content(context: Context, p: SunMoonData) =
-        Content(context, p.place, p.rise, p.set, p.moonRise, p.moonSet, p.cycle, p.illumination, p.label, p.next, p.nextWhen, p.daylight)
+        Content(context, p.place, p.rise, p.set, p.moonRise, p.moonSet, p.cycle, p.illumination, p.label, p.next, p.nextWhen, p.daylight, p.scenery, p.sky, p.tide)
 
-    private fun data(name: String, lat: Double, lon: Double, zone: ZoneId): SunMoonData {
+    private fun data(name: String, lat: Double, lon: Double, zone: ZoneId, scenery: es.altamirano.tiempo.core.Scenery? = null, sky: String? = null, tide: Float? = null): SunMoonData {
                 val now = Instant.now()
                 val today = LocalDate.now(zone)
                 val sun = SunMoon.sun(today, lat, lon, zone)
@@ -373,18 +402,20 @@ class SunMoonWidget : GlanceAppWidget() {
                 return SunMoonData(name, t(sun.sunrise), t(sun.sunset), t(moon.rise), t(moon.set), moon.ageDays / 29.530588853,
                     moon.illumination, moon.phase.label, next?.first,
                     next?.second?.atZone(zone)?.format(DateTimeFormatter.ofPattern("d MMM · HH:mm", es.altamirano.tiempo.core.I18n.locale())),
-                    sun.daylightMinutes?.let { "${it / 60} h ${"%02d".format(it % 60)} min" })
+                    sun.daylightMinutes?.let { "${it / 60} h ${"%02d".format(it % 60)} min" }, scenery, sky, tide)
     }
 
     private data class SunMoonData(val place: String, val rise: String, val set: String, val moonRise: String, val moonSet: String, val cycle: Double,
-                                   val illumination: Double, val label: String, val next: es.altamirano.tiempo.core.MoonPhase?, val nextWhen: String?, val daylight: String?)
+                                   val illumination: Double, val label: String, val next: es.altamirano.tiempo.core.MoonPhase?, val nextWhen: String?, val daylight: String?,
+                                   val scenery: es.altamirano.tiempo.core.Scenery? = null, val sky: String? = null, val tide: Float? = null)
 
     /** La fase de una luna con nombre, en la fracción del ciclo que dibuja `WeatherIcons.moon`. */
     private fun phaseFraction(p: es.altamirano.tiempo.core.MoonPhase) = p.ordinal / 8.0
 
     @Composable
     internal fun Content(context: Context, place: String, rise: String, set: String, moonRise: String, moonSet: String, cycle: Double,
-                         illumination: Double, label: String, next: es.altamirano.tiempo.core.MoonPhase?, nextWhen: String?, daylight: String? = null) {
+                         illumination: Double, label: String, next: es.altamirano.tiempo.core.MoonPhase?, nextWhen: String?, daylight: String? = null,
+                         scenery: es.altamirano.tiempo.core.Scenery? = null, sky: String? = null, tide: Float? = null) {
         val wide = LocalSize.current.width >= 250.dp
         // En el 4×2 de verdad (406 × 218 dp) todo crece para llenarlo.
         val tall = realSize(context, androidx.glance.appwidget.LocalAppWidgetOptions.current, LocalSize.current).height >= 200.dp
@@ -399,7 +430,9 @@ class SunMoonWidget : GlanceAppWidget() {
             Text("  $time", style = TextStyle(color = white, fontSize = sp.sp, fontFamily = light))
         }
         val illum = "${(illumination * 100).roundToInt()}% iluminada"
-        WidgetFrame(GREEN_TOP, GREEN_BOTTOM, "cosmos") {
+        // Con paisaje, el cielo del sitio en vez del verde.
+        val scenic = if (scenery != null && sky != null) sceneryArt(context, realSize(context, androidx.glance.appwidget.LocalAppWidgetOptions.current, LocalSize.current), scenery, sky, 0.46f, tide) else null
+        WidgetFrame(scenic?.first ?: GREEN_TOP, scenic?.second ?: GREEN_BOTTOM, "cosmos", scenic?.third) {
             if (!wide) Box(GlanceModifier.fillMaxSize()) {
                 Column(GlanceModifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp)) {
                     Text(place, maxLines = 1, style = TextStyle(color = white, fontSize = 15.sp, fontWeight = FontWeight.Medium))

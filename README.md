@@ -4,7 +4,7 @@
 
 <p align="center"><b>El tiempo de AEMET e IPMA, sol, luna y eventos astronómicos, mareas, embalses, tu estación Netatmo y cuatro widgets</b></p>
 
-<p align="center"><img alt="versión: 0.6.3" src="https://img.shields.io/badge/versi%C3%B3n-0.6.3-2E7D32"> <img alt="Android: 12+" src="https://img.shields.io/badge/Android-12%2B-3DDC84?logo=android&logoColor=white"> <img alt="GrapheneOS: sin Google" src="https://img.shields.io/badge/GrapheneOS-sin%20Google-1A73E8"> <img alt="Kotlin: Compose" src="https://img.shields.io/badge/Kotlin-Compose-7F52FF?logo=kotlin&logoColor=white"></p>
+<p align="center"><img alt="versión: 0.6.4" src="https://img.shields.io/badge/versi%C3%B3n-0.6.4-2E7D32"> <img alt="Android: 12+" src="https://img.shields.io/badge/Android-12%2B-3DDC84?logo=android&logoColor=white"> <img alt="GrapheneOS: sin Google" src="https://img.shields.io/badge/GrapheneOS-sin%20Google-1A73E8"> <img alt="Kotlin: Compose" src="https://img.shields.io/badge/Kotlin-Compose-7F52FF?logo=kotlin&logoColor=white"></p>
 
 <p align="center">
   <img src="docs/capturas/tiempo-aemet.webp" width="200" alt="Previsión de AEMET por horas y días">
@@ -26,7 +26,7 @@ El APK de Releases va **sin claves**: el tiempo sale de Open-Meteo hasta que pon
 - **Una página por ubicación**: la del GPS y las que sigas, pasando con el dedo. Dice el pueblo o el
   distrito, no sólo el municipio (sale del término municipal en el que estás).
 - **El cielo que hace** de fondo, con la luna en su fase, y un **resumen**: cuándo llueve o nieva, si hiela y si habrá rachas.
-- **El paisaje del sitio** al pie del cielo, ilustrado y con la luz del momento (de noche enciende las ventanas): por ahora Madrid, La Granja y la playa de Toranda, en Llanes.
+- **El paisaje del sitio** al pie del cielo, ilustrado y con la luz del momento (de noche enciende las ventanas): por ahora Madrid, La Granja y la playa de Toranda, en Llanes, que sube y baja con la marea. También de fondo en los widgets de Netatmo y de Sol y Luna.
 - **Próximas 48 horas** con la curva de temperatura y la lluvia, **próximos 7 días** y **detalles de
   hoy** (temperatura, humedad, viento, presión, lluvia y mínima/máxima de la última hora).
 - **Estación de AEMET**: la más cercana o una de las cinco más próximas, con su distancia y altitud.
