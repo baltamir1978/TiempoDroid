@@ -431,11 +431,21 @@ class WeatherWidget : GlanceAppWidget() {
                         }
                     }
                 }; cornerIcon(if (roomy) 108 else 92, 0, 6) }
-                else -> Box(GlanceModifier.fillMaxSize()) { Column(GlanceModifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp)) {
+                else -> Box(GlanceModifier.fillMaxSize()) { Column(GlanceModifier.fillMaxSize().padding(horizontal = 14.dp, vertical = if (real.height >= 200.dp) 9.dp else 12.dp)) {
                     title(15, false)
-                    bigTemp(52)
+                    bigTemp(if (real.height >= 200.dp) 44 else 52)
                     Text(s.skyText ?: "", maxLines = 1, style = TextStyle(color = ink, fontSize = 14.sp, fontWeight = FontWeight.Medium))
                     Spacer(GlanceModifier.defaultWeight())
+                    // En el pequeño alto caben las tres próximas horas.
+                    if (real.height >= 200.dp && s.hourly.size >= 3) Row(GlanceModifier.fillMaxWidth().padding(bottom = 4.dp)) {
+                        s.hourly.take(3).forEach { h ->
+                            Column(GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("%02d".format(h.hour), style = TextStyle(color = soft, fontSize = 11.sp))
+                                icon(h.sky, 22)
+                                Text("${h.temp}°", style = TextStyle(color = ink, fontSize = 13.sp, fontWeight = FontWeight.Bold))
+                            }
+                        }
+                    }
                     Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(maxMin, GlanceModifier.defaultWeight(), maxLines = 1, style = TextStyle(color = ink, fontSize = 15.sp, fontWeight = FontWeight.Medium))
                         if ((rainNow ?: 0) > 0) rainMark(rainNow, 14)

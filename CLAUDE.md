@@ -7,6 +7,13 @@ carpeta de proyectos; aquí va lo propio de esta.
 
 ## Estado (29-dic-2026)
 
+**0.6.3 (29-dic-2026; sin ver en el móvil): el resto de widgets, al tamaño de verdad.** Bruno: «dale una vuelta al resto de
+widgets ya que estamos». **Mareas ancho**: la altura a 50 sp y, a la derecha, las mareas de hoy con la próxima en negrita (en
+vez del «Luego»). **Los pequeños (2×2)**, cuando miden 200 dp de alto o más: Tiempo añade las tres próximas horas; Netatmo, dos
+anillos (humedad de fuera y CO₂) y la lluvia de hoy; Sol·Luna, el largo del día y la luna; Mareas, la marea siguiente.
+**El 2×2 no está medido en el móvil**: las pruebas lo pintan a 195 × 218 dp (`real2-*`), que es lo que saldría por la rejilla; si
+Bruno manda una captura, afinar con la medida de verdad. Los 4×4 y 4×5 siguen sin tocar (reparten el sitio con pesos).
+
 **0.6.2 (29-dic-2026; sin ver en el móvil): Netatmo y Sol·Luna, también al tamaño de verdad.** Lo mismo que la 0.6.1 en los otros
 dos widgets anchos que dejaban sitio vacío a 406 × 218 dp (`roomy`, alto real de 200 dp o más). **Netatmo** enseña los seis
 sensores que antes sólo cabían en el grande: fuera, humedad, presión y lluvia; dentro, humedad, CO₂ y ruido, con las dos

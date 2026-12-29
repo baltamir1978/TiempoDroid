@@ -308,7 +308,19 @@ class NetatmoWidget : GlanceAppWidget() {
                     big(s.temperature, 56)
                     range(56, 13)
                     Spacer(GlanceModifier.defaultWeight())
-                    Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    // En el pequeño alto caben dos anillos (humedad de fuera y CO₂ de dentro) y la lluvia de hoy.
+                    if (real.height >= 200.dp) {
+                        Row(GlanceModifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                            s.humidity?.let { ring(it, 0.0, 100.0, cool, "${it.roundToInt()}%", "Humedad", 46) }
+                            s.co2?.let { ring(it, 400.0, 2000.0, co2Tint(it), "${it.roundToInt()}", "CO₂ ppm", 46) }
+                        }
+                        Spacer(GlanceModifier.defaultWeight())
+                        Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            (s.rainToday ?: s.rain)?.let { Text(String.format(Locale.getDefault(), "%.1f mm", it), maxLines = 1, style = TextStyle(color = soft, fontSize = 14.sp)) }
+                            Spacer(GlanceModifier.defaultWeight())
+                            s.tempIn?.let { glyph("home", temp(it), 14) }
+                        }
+                    } else Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         s.humidity?.let { glyph("drop", "${it.roundToInt()}%", 14) }
                         Spacer(GlanceModifier.defaultWeight())
                         s.tempIn?.let { glyph("home", temp(it), 14) }
@@ -375,7 +387,9 @@ class SunMoonWidget : GlanceAppWidget() {
                          illumination: Double, label: String, next: es.altamirano.tiempo.core.MoonPhase?, nextWhen: String?, daylight: String? = null) {
         val wide = LocalSize.current.width >= 250.dp
         // En el 4×2 de verdad (406 × 218 dp) todo crece para llenarlo.
-        val roomy = wide && realSize(context, androidx.glance.appwidget.LocalAppWidgetOptions.current, LocalSize.current).height >= 200.dp
+        val tall = realSize(context, androidx.glance.appwidget.LocalAppWidgetOptions.current, LocalSize.current).height >= 200.dp
+        val roomy = wide && tall
+        val tallSmall = !wide && tall
         val white = ColorProvider(Color.White); val soft = ColorProvider(Color.White.copy(alpha = 0.8f))
         val ink = 0xFFFFFFFF.toInt()
         val light = androidx.glance.text.FontFamily("sans-serif-light")
@@ -390,9 +404,14 @@ class SunMoonWidget : GlanceAppWidget() {
                 Column(GlanceModifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp)) {
                     Text(place, maxLines = 1, style = TextStyle(color = white, fontSize = 15.sp, fontWeight = FontWeight.Medium))
                     Spacer(GlanceModifier.defaultWeight())
-                    sunLine("rise", rise, 24)
-                    sunLine("set", set, 24)
+                    sunLine("rise", rise, if (tallSmall) 28 else 24)
+                    sunLine("set", set, if (tallSmall) 28 else 24)
                     Spacer(GlanceModifier.defaultWeight())
+                    // En el pequeño alto caben también el largo del día y la luna.
+                    if (tallSmall) {
+                        daylight?.let { Text("Día: $it", maxLines = 1, style = TextStyle(color = soft, fontSize = 13.sp)) }
+                        Text("Luna ↑ $moonRise ↓ $moonSet", maxLines = 1, style = TextStyle(color = soft, fontSize = 13.sp))
+                    }
                     Text(illum, maxLines = 1, style = TextStyle(color = soft, fontSize = 13.sp))
                 }
                 // La luna grande en la esquina, como el icono del widget de Tiempo.
@@ -488,6 +507,9 @@ class TidesWidget : GlanceAppWidget() {
         val now = Instant.now()
         val size = LocalSize.current
         val wide = size.width >= 250.dp
+        // Al tamaño de verdad (406 × 218 dp el ancho en el móvil de Bruno) cabe más: las mareas de hoy.
+        val tall = realSize(context, androidx.glance.appwidget.LocalAppWidgetOptions.current, size).height >= 200.dp
+        val roomy = wide && tall
         val white = ColorProvider(Color.White)
         val day = (rise == null || set == null) || (now.isAfter(rise) && now.isBefore(set))
         val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("tiempo://tides")).setPackage("es.altamirano.tiempo")
@@ -516,27 +538,42 @@ class TidesWidget : GlanceAppWidget() {
             val topInk = ColorProvider(Color(topArgb)); val bottomInk = ColorProvider(Color(bottomArgb))
             val light = androidx.glance.text.FontFamily("sans-serif-light")
             Column(GlanceModifier.fillMaxSize().padding(horizontal = if (wide) 16.dp else 14.dp, vertical = 12.dp)) {
-                Text(name, maxLines = 1, style = TextStyle(color = topInk, fontSize = 15.sp, fontWeight = FontWeight.Medium))
-                Text((if (rising) "↗ " else "↘ ") + String.format(Locale.getDefault(), if (wide) "%.2f m" else "%.1f m", h),
-                    maxLines = 1, style = TextStyle(color = topInk, fontSize = if (wide) 40.sp else 34.sp, fontFamily = light))
                 fun line(t: Tide) = (if (t.high) "Pleamar " else "Bajamar ") + t.at.atZone(zone).format(hhmm) + String.format(Locale.getDefault(), " · %.1f m", t.height)
                 val coming = tides.filter { it.at.isAfter(now) }.sortedBy { it.at }
+                Row(GlanceModifier.fillMaxWidth()) {
+                    Column(GlanceModifier.defaultWeight()) {
+                        Text(name, maxLines = 1, style = TextStyle(color = topInk, fontSize = if (roomy) 17.sp else 15.sp, fontWeight = FontWeight.Medium))
+                        Text((if (rising) "↗ " else "↘ ") + String.format(Locale.getDefault(), if (wide) "%.2f m" else "%.1f m", h),
+                            maxLines = 1, style = TextStyle(color = topInk, fontSize = if (roomy) 50.sp else if (wide) 40.sp else if (tall) 38.sp else 34.sp, fontFamily = light))
+                    }
+                    // Las mareas de hoy, a la derecha y bajo el sol; la próxima, en negrita.
+                    if (roomy) Column(GlanceModifier.padding(top = 34.dp), horizontalAlignment = Alignment.End) {
+                        todays.sortedBy { it.at }.take(4).forEach { t ->
+                            Text(line(t), maxLines = 1, style = TextStyle(color = topInk, fontSize = 14.sp, fontWeight = if (t == next) FontWeight.Bold else FontWeight.Normal))
+                        }
+                    }
+                }
                 if (rise != null && set != null) Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Image(ImageProvider(WeatherIcons.glyph(context, "rise", topArgb, 14)), null, GlanceModifier.size(14.dp))
                     Text(" ${rise.atZone(zone).format(hhmm)}    ", style = TextStyle(color = topInk, fontSize = 14.sp))
                     Image(ImageProvider(WeatherIcons.glyph(context, "set", topArgb, 14)), null, GlanceModifier.size(14.dp))
                     Text(" ${set.atZone(zone).format(hhmm)}", style = TextStyle(color = topInk, fontSize = 14.sp))
                     // La siguiente a la próxima, arriba en la arena; abajo, en el agua, sólo una línea.
-                    if (wide) coming.getOrNull(1)?.let {
+                    if (wide && !roomy) coming.getOrNull(1)?.let {
                         Spacer(GlanceModifier.defaultWeight())
                         Text("Luego: " + line(it), maxLines = 1, style = TextStyle(color = topInk, fontSize = 13.sp))
                     }
                 }
                 Spacer(GlanceModifier.defaultWeight())
                 if (wide) Row(GlanceModifier.fillMaxWidth()) {
-                    Text(if (rising) "Subiendo" else "Bajando", style = TextStyle(color = bottomInk, fontSize = 15.sp, fontWeight = FontWeight.Bold), modifier = GlanceModifier.defaultWeight())
-                    next?.let { Text(line(it), maxLines = 1, style = TextStyle(color = bottomInk, fontSize = 15.sp, fontWeight = FontWeight.Bold)) }
-                } else next?.let { Text(line(it), maxLines = 1, style = TextStyle(color = bottomInk, fontSize = 14.sp, fontWeight = FontWeight.Bold)) }
+                    val sp = if (roomy) 17 else 15
+                    Text(if (rising) "Subiendo" else "Bajando", style = TextStyle(color = bottomInk, fontSize = sp.sp, fontWeight = FontWeight.Bold), modifier = GlanceModifier.defaultWeight())
+                    next?.let { Text(line(it), maxLines = 1, style = TextStyle(color = bottomInk, fontSize = sp.sp, fontWeight = FontWeight.Bold)) }
+                } else {
+                    // En el pequeño alto cabe también la siguiente.
+                    if (tall) coming.getOrNull(1)?.let { Text(line(it), maxLines = 1, style = TextStyle(color = bottomInk, fontSize = 13.sp)) }
+                    next?.let { Text(line(it), maxLines = 1, style = TextStyle(color = bottomInk, fontSize = 14.sp, fontWeight = FontWeight.Bold)) }
+                }
             }
         }
     }
